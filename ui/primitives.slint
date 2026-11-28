@@ -27,6 +27,7 @@ export struct TempoMenuEntry { label: string, icon: image, enabled: bool }
 export component TempoMenuButton inherits TempoAction {
     in property <[TempoMenuEntry]> items;
     in property <image> icon: TempoIcons.more;
+    in property <bool> outline: false;
     in property <length> menu-width: 208px;
     out property <bool> opened: popup.is-open;
     callback chosen(int);
@@ -35,8 +36,12 @@ export component TempoMenuButton inherits TempoAction {
     height: 36px;
     label: "Actions";
     border-radius: TempoTokens.radius-sm;
-    background: root.opened || root.hovered ? TempoTheme.surface-pressed : transparent;
-    animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+    border-width: root.outline ? TempoTokens.border-width : 0px;
+    border-color: root.opened || root.hovered ? TempoTheme.border-strong : TempoTheme.border;
+    background: root.opened || root.pressed ? TempoTheme.surface-pressed
+        : root.hovered ? TempoTheme.surface-alt
+        : root.outline ? TempoTheme.surface : transparent;
+    animate background, border-color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
     accessible-expandable: true;
     accessible-expanded: root.opened;
     accessible-action-expand => { root.open(); }
@@ -48,7 +53,7 @@ export component TempoMenuButton inherits TempoAction {
         }
     }
     TempoIcon { source: root.icon; width: 20px; height: 20px; }
-    appearance := TempoPresence { active: popup.is-open; enter-time: TempoTokens.fast; }
+    appearance := TempoPresence { active: popup.is-open; enter-time: TempoTokens.motion-short; }
     popup := PopupWindow {
         x: root.width - root.menu-width;
         y: root.height + 4px;
@@ -65,7 +70,9 @@ export component TempoMenuButton inherits TempoAction {
                 return reject;
             }
             TempoSurface {
+                elevated: true;
                 clip: true;
+                y: -6px * (1 - appearance.progress);
                 opacity: appearance.progress;
                 ScrollView {
                     x: 4px; y: 4px; width: parent.width - 8px; height: parent.height - 8px;

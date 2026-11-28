@@ -4244,14 +4244,14 @@ dependencies = [
 
 [[package]]
 name = "tempo-ui"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "slint",
 ]
 
 [[package]]
 name = "tempo-ui-showcase"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "png",
  "slint",

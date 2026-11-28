@@ -141,6 +141,122 @@ fn wire_catalog(ui: &TempoCatalogWindow) {
             queue.set_vec(items);
         }
     });
+    let tree = Rc::new(VecModel::from(vec![
+        TempoTreeNode {
+            label: "Music Library".into(),
+            depth: 0,
+            has_children: true,
+            expanded: true,
+            hidden: false,
+            icon: Default::default(),
+        },
+        TempoTreeNode {
+            label: "Lossless FLAC".into(),
+            depth: 1,
+            has_children: true,
+            expanded: true,
+            hidden: false,
+            icon: Default::default(),
+        },
+        TempoTreeNode {
+            label: "Midnight Echoes".into(),
+            depth: 2,
+            has_children: false,
+            expanded: false,
+            hidden: false,
+            icon: Default::default(),
+        },
+        TempoTreeNode {
+            label: "Ambient Sessions".into(),
+            depth: 2,
+            has_children: false,
+            expanded: false,
+            hidden: false,
+            icon: Default::default(),
+        },
+        TempoTreeNode {
+            label: "Offline Downloads".into(),
+            depth: 1,
+            has_children: false,
+            expanded: false,
+            hidden: false,
+            icon: Default::default(),
+        },
+    ]));
+    ui.set_tree_nodes(tree.clone().into());
+    ui.on_tree_toggle(move |idx| {
+        let Ok(idx) = usize::try_from(idx) else {
+            return;
+        };
+        let mut nodes: Vec<_> = tree.iter().collect();
+        if let Some(target) = nodes.get_mut(idx)
+            && target.has_children
+        {
+            target.expanded = !target.expanded;
+            let mut collapsed_at: Option<i32> = None;
+            for node in &mut nodes {
+                if let Some(depth) = collapsed_at {
+                    if node.depth > depth {
+                        node.hidden = true;
+                        continue;
+                    } else {
+                        collapsed_at = None;
+                    }
+                }
+                node.hidden = false;
+                if node.has_children && !node.expanded {
+                    collapsed_at = Some(node.depth);
+                }
+            }
+            tree.set_vec(nodes);
+        }
+    });
+    let transfer_src = Rc::new(VecModel::from(vec![
+        slint::SharedString::from("Ambient"),
+        "Electronic".into(),
+        "Jazz".into(),
+        "Soundtrack".into(),
+    ]));
+    let transfer_dst = Rc::new(VecModel::from(vec![
+        slint::SharedString::from("Lossless"),
+        "Favorites".into(),
+    ]));
+    ui.set_transfer_source(transfer_src.clone().into());
+    ui.set_transfer_target(transfer_dst.clone().into());
+    {
+        let src = transfer_src.clone();
+        let dst = transfer_dst.clone();
+        ui.on_transfer_to_target(move |idx| {
+            let Ok(idx) = usize::try_from(idx) else {
+                return;
+            };
+            let mut s: Vec<_> = src.iter().collect();
+            if idx < s.len() {
+                let item = s.remove(idx);
+                let mut d: Vec<_> = dst.iter().collect();
+                d.push(item);
+                src.set_vec(s);
+                dst.set_vec(d);
+            }
+        });
+    }
+    {
+        let src = transfer_src.clone();
+        let dst = transfer_dst.clone();
+        ui.on_transfer_to_source(move |idx| {
+            let Ok(idx) = usize::try_from(idx) else {
+                return;
+            };
+            let mut d: Vec<_> = dst.iter().collect();
+            if idx < d.len() {
+                let item = d.remove(idx);
+                let mut s: Vec<_> = src.iter().collect();
+                s.push(item);
+                dst.set_vec(d);
+                src.set_vec(s);
+            }
+        });
+    }
     let stack = Rc::new(RefCell::new(navigation::RouteStacks::default()));
     let weak = ui.as_weak();
     let routes = stack.clone();
@@ -237,8 +353,8 @@ fn catalog_smoke_start(
         return Err("text input did not edit and submit through the keyboard".into());
     }
     ui.invoke_open_combo();
-    if !ui.get_combo_open() || ui.get_combo_is_sheet() != compact {
-        return Err("choice popup did not use the expected desktop or compact presentation".into());
+    if !ui.get_combo_open() || ui.get_combo_is_sheet() {
+        return Err("choice popup did not open as a dropdown".into());
     }
     press(ui.window(), Key::DownArrow);
     press(ui.window(), Key::Return);

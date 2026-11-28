@@ -82,7 +82,7 @@ export component TempoButtonGroupTabBar inherits Rectangle {
                 height: 36px;
                 border-radius: TempoTokens.radius-sm;
                 background: TempoTheme.primary;
-                animate x, width { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.normal; easing: cubic-bezier(0.215, 0.61, 0.355, 1.0); }
+                animate x, width { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.motion-medium; easing: cubic-bezier(0.05, 0.7, 0.1, 1.0); }
             }
             tab-row := HorizontalLayout {
                 spacing: TempoTokens.gap4;

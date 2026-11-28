@@ -5,41 +5,65 @@ export global TempoMotionSettings {
     in-out property <bool> reduced: false;
 }
 
+/// Page transition presets supporting sibling fade, shared-axis hierarchy,
+/// and instant switching for dense desktop views or reduced motion.
+export enum TempoRouteTransition {
+    /// Instant switch without animation.
+    none,
+    /// Opacity-only entry for sibling / top-level destinations without
+    /// implying a horizontal hierarchy.
+    fade-through,
+    /// Short horizontal travel + fade for hierarchical push (`direction: 1`)
+    /// and pop (`direction: -1`).
+    shared-axis-x,
+    /// Short vertical travel + fade for sub-flows or sheet-like page entries.
+    shared-axis-y,
+}
+
 export component TempoPresence inherits Rectangle {
     in property <bool> active;
-    in property <duration> enter-time: TempoTokens.normal;
-    in property <duration> exit-time: TempoTokens.fast;
+    in property <duration> enter-time: TempoTokens.motion-medium;
+    in property <duration> exit-time: TempoTokens.motion-short;
     out property <float> progress: root.active ? 1.0 : 0.0;
     out property <bool> present: root.active || root.progress > 0.0;
     callback exited();
     animate progress {
         enabled: !TempoMotionSettings.reduced;
         duration: root.active ? root.enter-time : root.exit-time;
-        easing: cubic-bezier(0.215, 0.61, 0.355, 1.0);
+        // Emphasized decelerate curve.
+        easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
     }
     changed present => { if !root.present { root.exited(); } }
 }
 
-// A changed destination gets a fresh, bounded enter transition, without keeping
-// an animation tick alive while the page is idle. The host owns the route stack.
+// A changed destination gets a fresh, bounded enter transition without
+// keeping an animation tick alive while the page is idle.
+// The host owns the route stack.
 export component TempoRouteMotion inherits Rectangle {
     in property <int> route-key;
-    // Zero gives sibling destinations a fade without implying forward or back.
+    // Transition preset: `fade-through` for sibling tabs, `shared-axis-x` for
+    // hierarchical push/pop, `shared-axis-y` for vertical sub-flows, `none` for instant switch.
+    in property <TempoRouteTransition> transition: TempoRouteTransition.shared-axis-x;
+    // Direction for shared-axis transitions (+1 forward/push, -1 back/pop, 0 neutral fade).
     in property <int> direction: 1;
     in property <bool> enabled: true;
-    in property <length> travel: 9px;
-    in property <duration> enter-time: 185ms;
+    in property <length> travel: TempoTokens.motion-axis-distance;
+    in property <duration> enter-time: TempoTokens.motion-medium;
+    private property <bool> active-motion: root.enabled && !TempoMotionSettings.reduced && root.transition != TempoRouteTransition.none;
     private property <bool> moving: false;
     private property <int> enter-direction: 1;
+    private property <TempoRouteTransition> enter-transition: TempoRouteTransition.shared-axis-x;
     private property <float> enter-progress: root.moving ? 0.0 : 1.0;
-    out property <float> progress: root.enabled && !TempoMotionSettings.reduced ? root.enter-progress : 1.0;
+    out property <float> progress: root.active-motion ? root.enter-progress : 1.0;
     animate enter-progress {
-        enabled: !root.moving && root.enabled && !TempoMotionSettings.reduced;
+        enabled: !root.moving && root.active-motion;
         duration: root.enter-time;
-        easing: cubic-bezier(0.22, 0.61, 0.36, 1.0);
+        // Emphasized decelerate curve: fast initial response, smooth settle.
+        easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
     }
     changed route-key => {
-        if root.enabled && !TempoMotionSettings.reduced {
+        if root.active-motion {
+            root.enter-transition = root.transition;
             root.enter-direction = clamp(root.direction, -1, 1);
             root.moving = true;
             kickoff.running = true;
@@ -53,9 +77,15 @@ export component TempoRouteMotion inherits Rectangle {
     }
     clip: true;
     Rectangle {
-        x: (1.0 - root.progress) * root.travel * root.enter-direction;
-        width: root.width; height: root.height;
-        opacity: 0.92 + 0.08 * root.progress;
+        x: root.enter-transition == TempoRouteTransition.shared-axis-x
+            ? (1.0 - root.progress) * root.travel * root.enter-direction
+            : 0px;
+        y: root.enter-transition == TempoRouteTransition.shared-axis-y
+            ? (1.0 - root.progress) * root.travel * root.enter-direction
+            : 0px;
+        width: root.width;
+        height: root.height;
+        opacity: root.active-motion ? root.progress : 1.0;
         @children
     }
 }

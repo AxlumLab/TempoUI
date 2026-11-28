@@ -1,9 +1,9 @@
 import {
     TempoTheme, TempoIcons, TempoInsets, TempoNavigationShell, TempoPage, TempoPageHead, TempoAppBar,
-    TempoSection, TempoDivider, TempoButton, TempoIconButton, TempoFloatingActionButton, TempoButtonGroupTabBar,
-    TempoComboBox, TempoDialog, TempoToastHost, TempoTextField, TempoRadioTile, TempoSlider, TempoProgressBar,
-    TempoRefresh, TempoRefreshText, TempoSurface, TempoClickableSurface, TempoAdaptiveSplit, TempoDetailPresentation,
-    TempoPresence, TempoRouteMotion, TempoMotionSettings, TempoVirtualList, TempoReorderList, TempoReorderItem,
+    TempoSection, TempoCard, TempoInfoBar, TempoExpander, TempoPagination, TempoStepBar, TempoBreadcrumb, TempoAvatar, TempoStatCard, TempoProgressRing, TempoTimeline, TempoKeyValue, TempoBanner, TempoTabBar, TempoTable, TempoTreeView, TempoTreeNode, TempoColorPicker, TempoCalendar, TempoCarousel, TempoTransfer, TempoDivider, TempoButton, TempoIconButton, TempoFloatingActionButton, TempoButtonGroupTabBar,
+    TempoComboBox, TempoDialog, TempoDrawer, TempoPopover, TempoDatePicker, TempoTimePicker, TempoImageViewer, TempoToastHost, TempoTextField, TempoTextArea, TempoCheckBox, TempoRadioButton, TempoSpinBox, TempoBadge, TempoChip, TempoRate, TempoSkeleton, TempoSplitButton, TempoLink, TempoKeyCap, TempoStatusDot, TempoRadioTile, TempoSwitchTile, TempoSlider, TempoRangeSlider, TempoProgressBar,
+    TempoRefresh, TempoRefreshText, TempoSurface, TempoClickableSurface, TempoAdaptiveSplit, TempoDetailPresentation, TempoSplitPane,
+    TempoPresence, TempoRouteMotion, TempoRouteTransition, TempoMotionSettings, TempoVirtualList, TempoReorderList, TempoReorderItem,
     TempoMenuButton, TempoIndexedStack, TempoStackPage
 } from "@tempo-ui";
 
@@ -42,6 +42,10 @@ export component TempoCatalogWindow inherits Window {
     out property <float> dialog-progress: modal.motion-progress;
     out property <float> toast-progress: toasts.motion-progress;
     in property <[TempoReorderItem]> queue-samples;
+    in property <[TempoTreeNode]> tree-nodes;
+    in property <[string]> transfer-source;
+    in property <[string]> transfer-target;
+    in-out property <int> carousel-index: 0;
     in-out property <int> reorder-count;
     in-out property <int> chosen-menu: -1;
     in-out property <int> instantiated-rows;
@@ -50,6 +54,9 @@ export component TempoCatalogWindow inherits Window {
     out property <string> first-queue-entry: root.queue-samples.length > 0 ? root.queue-samples[0].label : "";
     out property <bool> menu-open: menu.opened;
     callback reorder-request(int, int);
+    callback tree-toggle(int);
+    callback transfer-to-target(int);
+    callback transfer-to-source(int);
     public function open-actions() { menu.open(); }
     public function reveal-large-row() { scale-test.ensure-row-visible(3800, instant); }
     out property <length> large-scroll-y: scale-test.content-y;
@@ -95,6 +102,10 @@ export component TempoCatalogWindow inherits Window {
             {label: "Refresh", icon: TempoIcons.refresh},
             {label: "Lists", icon: TempoIcons.list},
         ];
+        footer-destinations: [
+            {label: "About", icon: TempoIcons.info, tooltip: "About"},
+            {label: "Settings", icon: TempoIcons.settings, selected-icon: TempoIcons.settings-filled, tooltip: "Settings"},
+        ];
         retained := TempoIndexedStack {
         current-index <=> root.tab;
         controls := TempoPage {
@@ -130,7 +141,7 @@ export component TempoCatalogWindow inherits Window {
                         ];
                     }
                     field := TempoTextField {
-                        label: "Server"; placeholder: "Type the server name"; icon: TempoIcons.search;
+                        label: "Server"; placeholder: "Type the server name"; icon: TempoIcons.search; clearable: true;
                         text <=> root.field-value; submitted(value) => { root.submitted = value; }
                     }
                     TempoTextField {
@@ -141,7 +152,6 @@ export component TempoCatalogWindow inherits Window {
                     TempoTextField { label: "Input with validation"; error: "A name is required."; }
                     selector := TempoComboBox {
                         sheet-width: root.width; sheet-height: root.height;
-                        use-bottom-sheet: shell.compact;
                         sheet-origin: root.absolute-position; bottom-inset: root.insets.bottom;
                         label: "Quality"; placeholder: "Choose a format"; selected <=> root.selected-choice;
                         items: [{label: "Original", enabled: true}, {label: "FLAC (unavailable)", enabled: false}, {label: "MP3", enabled: true}];
@@ -158,6 +168,7 @@ export component TempoCatalogWindow inherits Window {
                     HorizontalLayout {
                         alignment: start; spacing: 8px; cross-axis-alignment: center;
                         TempoButton { label: "Dialog"; compact: true; activated => { root.show-dialog(); } }
+                        TempoButton { label: "Drawer"; compact: true; variant: outline; activated => { side-drawer.show(); } }
                         TempoButton { label: "Toast"; compact: true; variant: secondary; activated => { toasts.show("Tempo UI", "One toast per window.", info, 2s); } }
                         TempoIconButton { label: "Loading"; icon: TempoIcons.refresh; loading: true; }
                     }
@@ -168,6 +179,417 @@ export component TempoCatalogWindow inherits Window {
                         label: "Clickable surface"; height: 44px;
                         Text { text: "Clickable surface · show warning"; horizontal-alignment: center; vertical-alignment: center; color: TempoTheme.text-primary; }
                         activated => { toasts.show("", "Clicked the surface.", warning, 2s); }
+                    }
+                }
+            }
+            TempoCard {
+                title: "Status & toggles";
+                subtitle: "Cards, info bars, labeled dividers, and switches";
+                TempoInfoBar {
+                    title: "Synced with server";
+                    message: "Offline library and playback state are up to date.";
+                    variant: success;
+                }
+                TempoInfoBar {
+                    title: "Reduced motion";
+                    message: "Toggle below to bypass route and overlay animations.";
+                    variant: primary;
+                }
+                TempoDivider { label: "PREFERENCES"; }
+                TempoSwitchTile {
+                    icon: TempoIcons.palette;
+                    label: "Dark theme";
+                    subtitle: "Switch between light and dark surface hierarchy";
+                    checked <=> root.dark;
+                }
+                TempoSwitchTile {
+                    icon: TempoIcons.settings;
+                    label: "Reduced motion";
+                    subtitle: "Disable transition animations across all TempoUI components";
+                    checked <=> root.reduced-motion;
+                }
+            }
+            TempoCard {
+                title: "Form & feedback controls";
+                subtitle: "Semantic buttons, badges, checkbox/radio, spinbox, multiline input, expander, pagination";
+                FlexboxLayout {
+                    spacing: 8px;
+                    flex-wrap: wrap;
+                    TempoButton { label: "Primary"; compact: true; variant: primary; }
+                    TempoButton { label: "Success"; compact: true; variant: success; }
+                    TempoButton { label: "Warning"; compact: true; variant: warning; }
+                    TempoButton { label: "Danger"; compact: true; variant: danger; }
+                    TempoButton { label: "Outline"; compact: true; variant: outline; }
+                    TempoBadge {
+                        count: 12;
+                        TempoIconButton { label: "Notifications"; icon: TempoIcons.notification; variant: outline; }
+                    }
+                    TempoBadge {
+                        dot-only: true;
+                        variant: success;
+                        TempoIconButton { label: "Online"; icon: TempoIcons.person; variant: outline; }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 16px;
+                    cross-axis-alignment: center;
+                    TempoCheckBox { label: "Auto cache"; checked: true; }
+                    TempoCheckBox { label: "Lossless only"; }
+                    TempoRadioButton { label: "FLAC"; checked: root.radio-selected == 0; selected => { root.radio-selected = 0; } }
+                    TempoRadioButton { label: "AAC"; checked: root.radio-selected == 1; selected => { root.radio-selected = 1; } }
+                }
+                HorizontalLayout {
+                    spacing: 16px;
+                    cross-axis-alignment: end;
+                    TempoSpinBox { label: "Cache limit (GiB)"; value: 8; minimum: 1; maximum: 64; }
+                    TempoPagination { current-page: 2; page-count: 5; }
+                }
+                TempoTextArea {
+                    label: "Notes";
+                    placeholder: "Multiline notes with bottom accent focus bar…";
+                }
+                TempoExpander {
+                    icon: TempoIcons.info;
+                    title: "Advanced details";
+                    subtitle: "Click to expand or collapse";
+                    Text {
+                        text: "TempoExpander provides collapsible sections with crisp 1px borders and compact radius.";
+                        color: TempoTheme.text-secondary;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            TempoCard {
+                title: "Navigation & dashboard extensions";
+                subtitle: "Breadcrumb, StepBar, Avatar, and KPI StatCards";
+                TempoBreadcrumb {
+                    items: ["Library", "Albums", "Midnight Echoes"];
+                    activated(idx) => { toasts.show("Breadcrumb", "Navigated to level " + (idx + 1), info, 2s); }
+                }
+                TempoStepBar {
+                    steps: ["Prepare", "Upload", "Preview", "Confirm"];
+                    current: 2;
+                }
+                HorizontalLayout {
+                    spacing: 12px;
+                    cross-axis-alignment: center;
+                    TempoAvatar { initials: "FM"; size: 38px; online: true; }
+                    TempoAvatar { initials: "HC"; size: 38px; rounded-square: true; }
+                    TempoAvatar { size: 38px; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    TempoStatCard {
+                        horizontal-stretch: 1;
+                        icon: TempoIcons.apps;
+                        label: "Tracks";
+                        value: "1,284";
+                        hint: "+24 this week";
+                        hint-variant: success;
+                    }
+                    TempoStatCard {
+                        horizontal-stretch: 1;
+                        icon: TempoIcons.save;
+                        label: "Offline Cache";
+                        value: "3.6 GiB";
+                        hint: "42 albums saved";
+                        hint-variant: primary;
+                    }
+                }
+                TempoDivider { label: "CHIPS, RATING & SKELETON"; }
+                FlexboxLayout {
+                    spacing: 8px;
+                    flex-wrap: wrap;
+                    TempoChip { label: "FLAC"; selected: true; }
+                    TempoChip { label: "Hi-Res"; icon: TempoIcons.check; selected: true; closable: true; closed => { toasts.show("Chip", "Removed Hi-Res filter.", info, 2s); } }
+                    TempoChip { label: "Offline only"; }
+                    TempoRate { value: 4; changed-value(v) => { toasts.show("Rating", "Rated " + v + " / 5", success, 2s); } }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    cross-axis-alignment: center;
+                    TempoSkeleton { circle: true; bar-height: 36px; }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 6px;
+                        TempoSkeleton { width: 160px; bar-height: 12px; }
+                        TempoSkeleton { width: 100px; bar-height: 10px; }
+                    }
+                }
+                FlexboxLayout {
+                    spacing: 10px;
+                    flex-wrap: wrap;
+                    TempoSplitButton {
+                        label: "Save";
+                        icon: TempoIcons.save;
+                        primary-style: true;
+                        activated => { toasts.show("Saved", "Primary split button clicked.", success, 2s); }
+                        menu-requested => { toasts.show("Save options", "Split dropdown clicked.", info, 2s); }
+                    }
+                    TempoSplitButton {
+                        label: "Export";
+                        activated => { toasts.show("Export", "Outline split button clicked.", info, 2s); }
+                        menu-requested => { toasts.show("Export formats", "FLAC / WAV / MP3", info, 2s); }
+                    }
+                    TempoLink {
+                        label: "Documentation";
+                        external: true;
+                        activated => { toasts.show("Link", "Opened documentation link.", info, 2s); }
+                    }
+                    HorizontalLayout {
+                        spacing: 4px;
+                        cross-axis-alignment: center;
+                        TempoKeyCap { text: "Ctrl"; }
+                        TempoKeyCap { text: "K"; }
+                    }
+                }
+                TempoDivider { label: "PROGRESS RING, TIMELINE, KEY-VALUE & BANNER"; }
+                TempoBanner {
+                    message: "Offline mode active — showing cached library items.";
+                    action-label: "Reconnect";
+                    variant: warning;
+                    action => { toasts.show("Reconnect", "Reconnecting to server…", info, 2s); }
+                }
+                HorizontalLayout {
+                    spacing: 16px;
+                    cross-axis-alignment: center;
+                    TempoProgressRing { value: root.stepped / 8; size: 58px; variant: primary; }
+                    TempoProgressRing { value: 0.78; size: 58px; variant: success; }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        TempoKeyValue { label: "Server"; value: "https://music.local"; copyable: true; copied(v) => { toasts.show("Copied", v, success, 2s); } }
+                        TempoKeyValue { label: "Format"; value: "FLAC · 24-bit / 96kHz"; }
+                        TempoKeyValue { label: "Version"; value: "0.5.0"; }
+                    }
+                }
+                TempoTabBar {
+                    tabs: ["Overview", "Activity", "Storage", "Security"];
+                    selected: 0;
+                    selected-index(i) => { toasts.show("Tab", "Switched to tab " + (i + 1), info, 1.5s); }
+                }
+                TempoTimeline {
+                    items: [
+                        { title: "Import batch confirmed", subtitle: "12 tracks added to library", time: "2m ago", variant: success },
+                        { title: "Offline cache synced", subtitle: "3 albums verified on disk", time: "18m ago", variant: primary },
+                        { title: "Retry queued", subtitle: "1 file skipped due to hash change", time: "1h ago", variant: warning },
+                    ];
+                }
+            }
+            TempoCard {
+                title: "Data Table, TreeView & ColorPicker";
+                subtitle: "Structured data display, pickers, transfer, and split panes";
+                TempoTable {
+                    columns: ["Track", "Format", "Size", "Status"];
+                    rows: [
+                        ["Earthly Light", "FLAC 24-bit", "48.2 MiB", "Offline"],
+                        ["Sea Glass", "FLAC 16-bit", "31.4 MiB", "Cached"],
+                        ["Blue Hour", "AAC 256k", "8.6 MiB", "Cloud"],
+                    ];
+                    selected-row: 0;
+                    row-activated(r) => { toasts.show("Table", "Selected row " + (r + 1), info, 1.5s); }
+                }
+                TempoTreeView {
+                    nodes: root.tree-nodes;
+                    selected: 2;
+                    toggled(i) => { root.tree-toggle(i); }
+                    selected-index(i) => { toasts.show("TreeView", "Selected node " + (i + 1), info, 1.5s); }
+                }
+                if !shell.compact : HorizontalLayout {
+                    spacing: 16px;
+                    cross-axis-alignment: start;
+                    TempoCalendar {
+                        day-selected(d) => { toasts.show("Calendar", "Selected Nov " + d + ", 2026", info, 1.5s); }
+                        prev-month => { toasts.show("Calendar", "Previous month", info, 1.2s); }
+                        next-month => { toasts.show("Calendar", "Next month", info, 1.2s); }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 12px;
+                        TempoColorPicker {
+                            label: "Accent swatch";
+                            color-changed(c) => { toasts.show("ColorPicker", "Swatch updated.", success, 1.5s); }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Rectangle {
+                                width: 120px; height: 34px;
+                                TempoButton {
+                                    x: 0px; y: 0px;
+                                    label: "Open Popover";
+                                    variant: outline;
+                                    compact: true;
+                                    activated => { demo-popover-wide.toggle(); }
+                                }
+                                demo-popover-wide := TempoPopover {
+                                    x: 0px; y: 0px;
+                                    width: 120px; height: 34px;
+                                    title: "Quick Filter";
+                                    subtitle: "Anchored contextual flyout card.";
+                                    TempoCheckBox { label: "Only FLAC"; checked: true; }
+                                    TempoCheckBox { label: "Downloaded"; }
+                                }
+                            }
+                            TempoButton {
+                                label: "Image Viewer";
+                                variant: outline;
+                                compact: true;
+                                activated => { viewer.show(); }
+                            }
+                        }
+                        TempoCarousel {
+                            count: 3;
+                            current <=> root.carousel-index;
+                            viewport-height: 100px;
+                            Rectangle {
+                                background: root.carousel-index == 0 ? TempoTheme.primary-soft
+                                    : root.carousel-index == 1 ? TempoTheme.success-soft : TempoTheme.warning-soft;
+                                VerticalLayout {
+                                    padding-left: 46px; padding-right: 46px;
+                                    alignment: center;
+                                    spacing: 4px;
+                                    Text {
+                                        text: root.carousel-index == 0 ? "Slide 1 · Featured Album"
+                                            : root.carousel-index == 1 ? "Slide 2 · Offline Ready" : "Slide 3 · Smart Mix";
+                                        color: TempoTheme.text-primary;
+                                        font-size: 14px;
+                                        font-weight: 700;
+                                        horizontal-alignment: center;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: "Click arrows or dots to switch slides";
+                                        color: TempoTheme.text-secondary;
+                                        font-size: 12px;
+                                        horizontal-alignment: center;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if shell.compact : VerticalLayout {
+                    spacing: 12px;
+                    TempoCalendar {
+                        day-selected(d) => { toasts.show("Calendar", "Selected Nov " + d + ", 2026", info, 1.5s); }
+                        prev-month => { toasts.show("Calendar", "Previous month", info, 1.2s); }
+                        next-month => { toasts.show("Calendar", "Next month", info, 1.2s); }
+                    }
+                    TempoColorPicker {
+                        label: "Accent swatch";
+                        color-changed(c) => { toasts.show("ColorPicker", "Swatch updated.", success, 1.5s); }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        TempoButton {
+                            label: "Image Viewer";
+                            variant: outline;
+                            compact: true;
+                            activated => { viewer.show(); }
+                        }
+                    }
+                    TempoCarousel {
+                        count: 3;
+                        current <=> root.carousel-index;
+                        viewport-height: 96px;
+                        Rectangle {
+                            background: root.carousel-index == 0 ? TempoTheme.primary-soft
+                                : root.carousel-index == 1 ? TempoTheme.success-soft : TempoTheme.warning-soft;
+                            VerticalLayout {
+                                padding-left: 46px; padding-right: 46px;
+                                alignment: center;
+                                spacing: 4px;
+                                Text {
+                                    text: root.carousel-index == 0 ? "Slide 1 · Featured Album"
+                                        : root.carousel-index == 1 ? "Slide 2 · Offline Ready" : "Slide 3 · Smart Mix";
+                                    color: TempoTheme.text-primary;
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                    horizontal-alignment: center;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: "Swipe / tap arrows or dots";
+                                    color: TempoTheme.text-secondary;
+                                    font-size: 11px;
+                                    horizontal-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+                    }
+                }
+                TempoDivider { label: "DATE / TIME PICKER, RANGE SLIDER & STATUS"; }
+                HorizontalLayout {
+                    spacing: 12px;
+                    TempoDatePicker {
+                        horizontal-stretch: 1;
+                        sheet-width: root.width; sheet-height: root.height;
+                        sheet-origin: root.absolute-position; bottom-inset: root.insets.bottom;
+                        label: "Release date";
+                        value-text: "2026-11-" + (self.selected-day < 10 ? "0" : "") + self.selected-day;
+                        day-selected(d) => { toasts.show("DatePicker", "Picked Nov " + d, info, 1.5s); }
+                    }
+                    TempoTimePicker {
+                        horizontal-stretch: 1;
+                        sheet-width: root.width; sheet-height: root.height;
+                        sheet-origin: root.absolute-position; bottom-inset: root.insets.bottom;
+                        label: "Scheduled sync";
+                        hour: 22; minute: 30;
+                        time-changed(h, m) => { toasts.show("TimePicker", "Set " + h + ":" + m, info, 1.5s); }
+                    }
+                }
+                TempoRangeSlider {
+                    low: 0.25; high: 0.75;
+                }
+                HorizontalLayout {
+                    spacing: 16px;
+                    TempoStatusDot { label: "Connected"; variant: success; }
+                    TempoStatusDot { label: "Syncing"; variant: primary; }
+                    TempoStatusDot { label: "Rate limited"; variant: warning; }
+                    TempoStatusDot { label: "Offline"; variant: danger; }
+                }
+                TempoDivider { label: "TRANSFER & RESIZABLE SPLIT PANE"; }
+                TempoTransfer {
+                    compact: shell.compact;
+                    source-title: "Library Tags";
+                    target-title: "Active Filters";
+                    source-items: root.transfer-source;
+                    target-items: root.transfer-target;
+                    move-to-target(i) => { root.transfer-to-target(i); }
+                    move-to-source(i) => { root.transfer-to-source(i); }
+                }
+                TempoSurface {
+                    height: 92px;
+                    clip: true;
+                    split-demo := TempoSplitPane {
+                        width: parent.width;
+                        height: parent.height;
+                        Rectangle {
+                            x: 0px; y: 0px; width: split-demo.first-width; height: parent.height;
+                            background: TempoTheme.surface-alt;
+                            Text {
+                                text: "Left Pane (" + round(split-demo.ratio * 100) + "%)";
+                                color: TempoTheme.text-secondary;
+                                font-size: 12px; font-weight: 600;
+                                horizontal-alignment: center; vertical-alignment: center;
+                            }
+                        }
+                        Rectangle {
+                            x: split-demo.second-x; y: 0px; width: split-demo.second-width; height: parent.height;
+                            background: TempoTheme.surface;
+                            Text {
+                                text: "Drag center divider";
+                                color: TempoTheme.text-primary;
+                                font-size: 12px; font-weight: 600;
+                                horizontal-alignment: center; vertical-alignment: center;
+                            }
+                        }
                     }
                 }
             }
@@ -184,7 +606,7 @@ export component TempoCatalogWindow inherits Window {
                     show-back: root.detail >= 0;
                     back => { root.pop-detail(); }
                     TempoIconButton {
-                        icon: TempoIcons.palette; label: "Toggle theme";
+                        icon: TempoIcons.palette; variant: outline; label: "Toggle theme";
                         activated => { root.dark = !root.dark; }
                     }
                 }
@@ -217,6 +639,7 @@ export component TempoCatalogWindow inherits Window {
                         TouchArea {}
                         route-motion := TempoRouteMotion {
                             route-key: root.detail > 0 ? root.detail : 0;
+                            transition: root.route-direction == 0 ? TempoRouteTransition.fade-through : TempoRouteTransition.shared-axis-x;
                             direction: root.route-direction;
                             enabled: root.detail >= 0;
                             TempoPage {
@@ -250,8 +673,8 @@ export component TempoCatalogWindow inherits Window {
             VerticalLayout {
                 TempoAppBar {
                     title: "Refresh"; subtitle: "Pull down or use the buttons";
-                    TempoIconButton { label: "Refresh"; icon: TempoIcons.refresh; activated => { refresh-pane.request-refresh(); } }
-                    TempoIconButton { label: "Load more"; icon: TempoIcons.add; activated => { refresh-pane.request-load-more(); } }
+                    TempoIconButton { label: "Refresh"; variant: outline; icon: TempoIcons.refresh; activated => { refresh-pane.request-refresh(); } }
+                    TempoIconButton { label: "Load more"; variant: outline; icon: TempoIcons.add; activated => { refresh-pane.request-load-more(); } }
                 }
                 refresh-pane := TempoRefresh {
                     can-load-more: true;
@@ -271,6 +694,7 @@ export component TempoCatalogWindow inherits Window {
                 TempoAppBar {
                     title: "Lists and menus"; subtitle: "Virtual list · reorder · action menu";
                     menu := TempoMenuButton {
+                        outline: true;
                         items: [
                             { label: "Play", enabled: true },
                             { label: "Unavailable", enabled: false },
@@ -304,6 +728,44 @@ export component TempoCatalogWindow inherits Window {
                 }
             }
         }
+        about-tab := TempoPage {
+            visible: root.tab == 4;
+            spacing: 16px;
+            TempoPageHead {
+                title: "About TempoUI";
+                subtitle: "Opened directly from the desktop NavRail footer";
+            }
+            TempoCard {
+                title: "TempoUI";
+                subtitle: "Cross-platform Slint component library";
+                TempoKeyValue { label: "Version"; value: "0.5.0"; }
+                TempoKeyValue { label: "Motion"; value: "Emphasized Decelerate"; }
+                TempoKeyValue { label: "Navigation"; value: "Unified Rail + Footer + Bottom Bar"; }
+            }
+        }
+        settings-tab := TempoPage {
+            visible: root.tab == 5;
+            spacing: 16px;
+            TempoPageHead {
+                title: "Settings";
+                subtitle: "Opened directly from the desktop NavRail footer";
+            }
+            TempoCard {
+                title: "Appearance & Motion";
+                TempoSwitchTile {
+                    icon: TempoIcons.palette;
+                    label: "Dark theme";
+                    subtitle: "Switch between light and dark surface hierarchy";
+                    checked <=> root.dark;
+                }
+                TempoSwitchTile {
+                    icon: TempoIcons.settings;
+                    label: "Reduced motion";
+                    subtitle: "Bypass route and overlay animations";
+                    checked <=> root.reduced-motion;
+                }
+            }
+        }
     }
     }
     reveal := TempoPresence {
@@ -321,6 +783,25 @@ export component TempoCatalogWindow inherits Window {
         icon: TempoIcons.add;
         confirmed => { root.confirmations += 1; toasts.show("Confirmed", "The dialog returned a result.", success, 2s); }
         Text { text: "This only changes the example."; color: TempoTheme.text-primary; wrap: word-wrap; }
+    }
+    side-drawer := TempoDrawer {
+        width: root.width;
+        height: root.height;
+        title: "Inspector Drawer";
+        subtitle: "Slide-in side panel";
+        TempoInfoBar {
+            title: "Side Drawer";
+            message: "Slides smoothly from the right (or left with from-left: true).";
+            variant: primary;
+        }
+        TempoKeyValue { label: "Layout"; value: shell.compact ? "Compact" : shell.extended ? "Extended" : "Rail"; }
+        TempoKeyValue { label: "Theme"; value: root.dark ? "Dark" : "Light"; }
+        TempoButton { label: "Close"; variant: outline; compact: true; activated => { side-drawer.close(); } }
+    }
+    viewer := TempoImageViewer {
+        width: root.width;
+        height: root.height;
+        title: "Artwork Lightbox Preview";
     }
     toasts := TempoToastHost { bottom-inset: root.insets.bottom; left-inset: root.insets.left; right-inset: root.insets.right; }
     refresh-finish := Timer {

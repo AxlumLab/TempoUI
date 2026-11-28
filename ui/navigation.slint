@@ -8,16 +8,18 @@ component TempoNavIcon inherits Rectangle {
     in property <image> icon;
     in property <color> ink;
     in property <bool> badge;
-    in property <length> size: 22px;
-    width: 38px;
-    height: 30px;
+    in property <length> size: 20px;
+    width: 30px;
+    height: 26px;
     TempoIcon { source: root.icon; tint: root.ink; width: root.size; height: root.size; }
     if root.badge : Rectangle {
-        x: (root.width + root.size) / 2 - 7px;
-        y: (root.height - root.size) / 2;
+        x: (root.width + root.size) / 2 - 5px;
+        y: (root.height - root.size) / 2 - 1px;
         width: 7px; height: 7px;
         border-radius: TempoTokens.radius-full;
         background: TempoTheme.danger;
+        border-width: 1.5px;
+        border-color: TempoTheme.surface;
     }
 }
 
@@ -30,76 +32,117 @@ export component TempoNavItem inherits TempoAction {
     in property <bool> bottom;
     in property <bool> extended;
     private property <image> visible-icon: root.active && root.selected-icon.width > 0 ? root.selected-icon : root.icon;
-    private property <color> ink: root.active ? TempoTheme.primary : TempoTheme.text-tertiary;
+    private property <color> icon-ink: root.active ? TempoTheme.primary
+        : root.hovered ? TempoTheme.text-primary : TempoTheme.text-secondary;
+    private property <color> label-ink: root.active ? TempoTheme.primary
+        : root.hovered ? TempoTheme.text-primary : TempoTheme.text-secondary;
     accessible-role: tab;
     accessible-item-selectable: true;
     accessible-item-selected: root.active;
-    border-radius: TempoTokens.radius-lg;
-    height: root.bottom ? TempoTokens.bottom-tab-height : root.extended ? 46px : 62px;
+    border-radius: TempoTokens.radius-sm;
+    height: root.bottom ? TempoTokens.bottom-tab-height : root.extended ? 38px : 50px;
+
+    // Crisp active surface + subtle hover/press feedback
+    border-width: !root.bottom && root.active ? TempoTokens.border-width : 0px;
+    border-color: root.active ? TempoTheme.primary.with-alpha(TempoTheme.dark ? 0.28 : 0.20) : transparent;
     background: root.bottom ? transparent
-        : root.pressed ? TempoTheme.surface-pressed
+        : root.pressed ? (root.active ? TempoTheme.primary-subtle : TempoTheme.surface-pressed)
         : root.active && root.hovered ? TempoTheme.primary-subtle
         : root.active ? TempoTheme.primary-soft
         : root.hovered ? TempoTheme.surface-alt : transparent;
-    animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+    animate background, border-color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
 
+    // Mobile Bottom Bar: clean icon + label (no oval pill background or border)
     if root.bottom : VerticalLayout {
         alignment: center;
+        spacing: 4px;
         HorizontalLayout {
             alignment: center;
-            Rectangle {
-                width: root.active ? 26px : 0px;
-                height: 3px;
-                border-radius: TempoTokens.radius-full;
-                background: TempoTheme.primary;
-                animate width { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
+            TempoNavIcon {
+                icon: root.visible-icon;
+                ink: root.icon-ink;
+                badge: root.badge;
+                size: 22px;
             }
         }
-        Rectangle { height: 8px; }
-        HorizontalLayout {
-            alignment: center;
-            TempoIcon { source: root.visible-icon; tint: root.ink; width: 22px; height: 22px; }
-        }
-        Rectangle { height: 4px; }
         Text {
-            text: root.label; color: root.ink; font-size: 10px;
+            text: root.label;
+            color: root.label-ink;
+            font-size: 11px;
             font-weight: root.active ? 700 : 500;
-            horizontal-alignment: center; overflow: elide;
+            horizontal-alignment: center;
+            overflow: elide;
         }
     }
-    if !root.bottom : HorizontalLayout {
-        padding-right: root.extended ? 12px : 6px;
+
+    // Desktop Extended Sidebar: left accent indicator + icon and label row
+    if !root.bottom && root.extended : HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 12px;
         cross-axis-alignment: center;
+        spacing: 8px;
+        // Vertical accent pill (centered, 3px x 18px)
         Rectangle {
-            width: 6px; height: 28px;
+            width: 3px;
+            height: 20px;
             Rectangle {
-                width: 3px; height: root.active ? 28px : 0px;
+                x: 0px;
+                y: (parent.height - self.height) / 2;
+                width: 3px;
+                height: root.active ? 18px : 0px;
                 border-radius: TempoTokens.radius-full;
                 background: TempoTheme.primary;
-                animate height { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
+                animate height {
+                    enabled: !TempoMotionSettings.reduced;
+                    duration: TempoTokens.motion-short;
+                    easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
+                }
             }
         }
-        if root.extended : HorizontalLayout {
+        TempoNavIcon { icon: root.visible-icon; ink: root.icon-ink; badge: root.badge; size: 19px; }
+        Text {
+            text: root.label;
+            color: root.label-ink;
+            font-size: 13px;
+            font-weight: root.active ? 700 : 500;
+            overflow: elide;
             horizontal-stretch: 1;
-            padding-left: 6px; spacing: 10px;
-            cross-axis-alignment: center;
-            TempoNavIcon { icon: root.visible-icon; ink: root.ink; badge: root.badge; }
-            Text {
-                text: root.label; color: root.ink; font-size: 13px;
-                font-weight: root.active ? 700 : 600; overflow: elide;
-                horizontal-stretch: 1;
+        }
+    }
+
+    // Desktop Compact Rail: left accent indicator + centered icon & label
+    if !root.bottom && !root.extended : Rectangle {
+        // Vertical accent pill on the inner-left edge
+        Rectangle {
+            x: 3px;
+            y: (parent.height - self.height) / 2;
+            width: 3px;
+            height: root.active ? 20px : 0px;
+            border-radius: TempoTokens.radius-full;
+            background: TempoTheme.primary;
+            animate height {
+                enabled: !TempoMotionSettings.reduced;
+                duration: TempoTokens.motion-short;
+                easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
             }
         }
-        if !root.extended : VerticalLayout {
-            horizontal-stretch: 1; spacing: 2px;
-            alignment: center; cross-axis-alignment: center;
-            TempoNavIcon { icon: root.visible-icon; ink: root.ink; badge: root.badge; }
+        VerticalLayout {
+            x: 0px; y: 0px; width: parent.width; height: parent.height;
+            spacing: 2px;
+            alignment: center;
+            cross-axis-alignment: center;
+            TempoNavIcon { icon: root.visible-icon; ink: root.icon-ink; badge: root.badge; size: 20px; }
             Text {
-                text: root.label; color: root.ink; font-size: 10px;
-                font-weight: root.active ? 600 : 500; overflow: elide;
+                text: root.label;
+                color: root.label-ink;
+                font-size: 10px;
+                font-weight: root.active ? 700 : 500;
+                horizontal-alignment: center;
+                overflow: elide;
             }
         }
     }
+
     if !root.bottom && !root.extended : Tooltip { Text { text: root.tooltip == "" ? root.label : root.tooltip; } }
 }
 
@@ -109,21 +152,30 @@ export component TempoNav inherits Rectangle {
     in property <bool> bottom;
     in property <bool> extended;
     callback selected-index(int);
+    vertical-stretch: 0;
+    preferred-height: root.bottom
+        ? TempoTokens.bottom-tab-height
+        : root.destinations.length * (root.extended ? 38px : 50px) + max(0, root.destinations.length - 1) * 3px;
+    min-height: self.preferred-height;
     accessible-role: navigation;
     accessible-label: "Main navigation";
     if root.bottom : HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 2px;
         for destination[index] in root.destinations : TempoNavItem {
             horizontal-stretch: 1;
             label: destination.label;
             icon: destination.icon;
             selected-icon: destination.selected-icon;
+            badge: destination.badge;
             active: index == root.selected;
             bottom: true;
             activated => { root.selected-index(index); }
         }
     }
     if !root.bottom : VerticalLayout {
-        spacing: 6px;
+        spacing: 3px;
         for destination[index] in root.destinations : TempoNavItem {
             label: destination.label;
             icon: destination.icon;

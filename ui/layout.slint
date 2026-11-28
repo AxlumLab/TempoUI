@@ -1,4 +1,5 @@
 import { ScrollView } from "std-widgets.slint";
+import { TempoMotionSettings } from "motion.slint";
 import { TempoTheme, TempoTokens } from "theme.slint";
 import { TempoIconButton } from "controls.slint";
 import { TempoIcons } from "icons.slint";
@@ -32,7 +33,7 @@ export component TempoAppBar inherits Rectangle {
         spacing: TempoTokens.gap8;
         cross-axis-alignment: center;
         if root.show-back : TempoIconButton {
-            icon: TempoIcons.chevron-left; label: root.back-label;
+            icon: TempoIcons.chevron-left; variant: outline; label: root.back-label;
             activated => { root.back(); }
         }
         VerticalLayout {
@@ -42,6 +43,7 @@ export component TempoAppBar inherits Rectangle {
         }
         @children
     }
+    Rectangle { y: parent.height - 1px; height: 1px; background: TempoTheme.border; }
 }
 
 export component TempoPageHead inherits HorizontalLayout {
@@ -90,34 +92,34 @@ export component TempoPage inherits Rectangle {
 
 export component TempoNavigationShell inherits Rectangle {
     in property <[TempoDestination]> destinations;
+    in property <[TempoDestination]> footer-destinations;
     in-out property <int> selected;
+    in property <int> selected-footer: -1;
     in property <TempoInsets> insets;
     in property <bool> auto-extend: true;
     in property <bool> show-bottom-bar: true;
     out property <bool> compact: root.width < TempoTokens.rail-breakpoint;
     out property <bool> extended: root.auto-extend && root.width >= TempoTokens.extended-rail-breakpoint;
+    private property <length> rail-width: root.compact ? 0px
+        : (root.extended ? TempoTokens.desktop-nav-rail-extended-width : TempoTokens.desktop-nav-rail-width) + root.insets.left;
+    animate rail-width {
+        enabled: !TempoMotionSettings.reduced;
+        duration: TempoTokens.motion-medium;
+        easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
+    }
     callback selected-index(int);
+    callback footer-selected(int);
     background: TempoTheme.background;
     VerticalLayout {
         x: 0px; y: 0px; width: root.width; height: root.height;
-        HorizontalLayout {
+        Rectangle {
             vertical-stretch: 1;
-            if !root.compact : Rectangle {
-                width: (root.extended ? TempoTokens.desktop-nav-rail-extended-width : TempoTokens.desktop-nav-rail-width) + root.insets.left;
-                background: TempoTheme.surface;
-                Rectangle { x: parent.width - 1px; width: 1px; background: TempoTheme.border; }
-                VerticalLayout {
-                    padding-left: root.insets.left + 10px; padding-right: 10px;
-                    padding-top: root.insets.top + 16px; padding-bottom: root.insets.bottom + 4px;
-                    TempoNav {
-                        destinations: root.destinations; selected: root.selected; extended: root.extended;
-                        selected-index(i) => { root.selected = i; root.selected-index(i); }
-                    }
-                    Rectangle { vertical-stretch: 1; }
-                }
-            }
+            // Content painted first so the NavRail's right drop-shadow casts cleanly over the body.
             TempoNavigationContent {
-                horizontal-stretch: 1;
+                x: root.rail-width;
+                y: 0px;
+                width: max(0px, parent.width - root.rail-width);
+                height: parent.height;
                 insets: {
                     left: root.compact ? root.insets.left : 0px,
                     right: root.insets.right,
@@ -126,10 +128,62 @@ export component TempoNavigationShell inherits Rectangle {
                 };
                 @children
             }
+            if !root.compact : Rectangle {
+                x: 0px;
+                y: 0px;
+                width: root.rail-width;
+                height: parent.height;
+                background: TempoTheme.background-alt;
+                drop-shadow-blur: TempoTheme.dark ? 22px : 14px;
+                drop-shadow-offset-x: TempoTheme.dark ? 4px : 2px;
+                drop-shadow-color: TempoTheme.dark ? #06080CC8 : TempoTheme.shadow;
+                Rectangle {
+                    x: parent.width - 1px;
+                    width: 1px;
+                    background: TempoTheme.dark ? TempoTheme.border-strong.with-alpha(0.6) : TempoTheme.border.with-alpha(0.75);
+                }
+                VerticalLayout {
+                    padding-left: root.insets.left + (root.extended ? 8px : 6px);
+                    padding-right: root.extended ? 8px : 6px;
+                    padding-top: root.insets.top + 12px;
+                    padding-bottom: root.insets.bottom + 10px;
+                    spacing: TempoTokens.gap6;
+                    TempoNav {
+                        destinations: root.destinations;
+                        selected: root.selected >= 0 && root.selected < root.destinations.length ? root.selected : -1;
+                        extended: root.extended;
+                        selected-index(i) => { root.selected = i; root.selected-index(i); }
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                    if root.footer-destinations.length > 0 : HorizontalLayout {
+                        padding-left: 6px; padding-right: 6px;
+                        padding-top: 2px; padding-bottom: 2px;
+                        Rectangle {
+                            height: TempoTokens.border-width;
+                            background: TempoTheme.border.with-alpha(0.65);
+                        }
+                    }
+                    if root.footer-destinations.length > 0 : TempoNav {
+                        destinations: root.footer-destinations;
+                        selected: root.selected-footer >= 0
+                            ? root.selected-footer
+                            : (root.selected >= root.destinations.length ? root.selected - root.destinations.length : -1);
+                        extended: root.extended;
+                        selected-index(i) => {
+                            root.selected = root.destinations.length + i;
+                            root.selected-index(root.destinations.length + i);
+                            root.footer-selected(i);
+                        }
+                    }
+                }
+            }
         }
         if root.compact && root.show-bottom-bar : Rectangle {
             height: TempoTokens.bottom-tab-height + root.insets.bottom;
-            background: TempoTheme.surface;
+            background: TempoTheme.surface-elevated;
+            drop-shadow-blur: TempoTheme.dark ? 20px : 14px;
+            drop-shadow-offset-y: TempoTheme.dark ? -4px : -2px;
+            drop-shadow-color: TempoTheme.dark ? #06080CC8 : TempoTheme.shadow;
             Rectangle { y: 0px; height: 1px; background: TempoTheme.border; }
             TempoNav {
                 x: root.insets.left; y: 0px;
@@ -186,4 +240,49 @@ export component TempoAdaptiveSplit inherits Rectangle {
     if root.split : Rectangle { x: root.master-width; width: 1px; background: TempoTheme.border; }
     if root.three-pane : Rectangle { x: root.supplementary-x - 1px; width: 1px; background: TempoTheme.border; }
     @children
+}
+
+
+export component TempoSplitPane inherits Rectangle {
+    in-out property <float> ratio: 0.45;
+    in property <float> min-ratio: 0.2;
+    in property <float> max-ratio: 0.8;
+    private property <length> handle-width: 8px;
+    out property <length> first-width: max(0px, (root.width - root.handle-width) * clamp(root.ratio, root.min-ratio, root.max-ratio));
+    out property <length> second-x: root.first-width + root.handle-width;
+    out property <length> second-width: max(0px, root.width - root.second-x);
+    clip: true;
+    @children
+    Rectangle {
+        x: root.first-width;
+        y: 0px;
+        width: root.handle-width;
+        height: parent.height;
+        background: handle-touch.pressed || handle-touch.has-hover ? TempoTheme.primary-soft : transparent;
+        animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: 0px;
+            width: 1px;
+            height: parent.height;
+            background: handle-touch.pressed || handle-touch.has-hover ? TempoTheme.primary : TempoTheme.border;
+        }
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 3px;
+            height: 28px;
+            border-radius: TempoTokens.radius-full;
+            background: handle-touch.pressed || handle-touch.has-hover ? TempoTheme.primary : TempoTheme.border-strong;
+        }
+        handle-touch := TouchArea {
+            mouse-cursor: col-resize;
+            moved => {
+                if self.pressed && root.width > root.handle-width {
+                    let abs-x = root.first-width + self.mouse-x;
+                    root.ratio = clamp(abs-x / (root.width - root.handle-width), root.min-ratio, root.max-ratio);
+                }
+            }
+        }
+    }
 }
