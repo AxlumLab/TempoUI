@@ -1,5 +1,5 @@
-//! Host-side support for the Tempo UI Slint component library.
+//! Rust host helpers for Tempo UI (route stacks and cross-platform CJK font fallbacks).
 
-#[cfg(feature = "finui-font-fallback")]
+#[cfg(feature = "cjk-font-fallback")]
 pub mod fonts;
 pub mod navigation;
