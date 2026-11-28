@@ -307,6 +307,8 @@ export component TempoSegmentedControl inherits Rectangle {
             private property <bool> active: index == root.selected;
             private property <color> ink: active ? TempoTheme.text-primary : TempoTheme.text-secondary;
             horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
             label: item.label;
             border-radius: TempoTokens.radius-sm;
             background: active ? transparent
@@ -828,9 +830,10 @@ export component TempoKeyValue inherits HorizontalLayout {
     in property <string> label;
     in property <string> value;
     in property <bool> copyable: false;
+    in property <bool> wrap: false;
     callback copied(string);
     spacing: TempoTokens.gap12;
-    cross-axis-alignment: center;
+    cross-axis-alignment: root.wrap ? start : center;
     min-height: 30px;
     Text {
         text: root.label;
@@ -846,6 +849,7 @@ export component TempoKeyValue inherits HorizontalLayout {
         font-size: 13px;
         font-weight: 500;
         horizontal-alignment: right;
+        wrap: root.wrap ? word-wrap : no-wrap;
         overflow: elide;
     }
     if root.copyable : TempoIconButton {

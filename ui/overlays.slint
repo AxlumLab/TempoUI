@@ -175,7 +175,13 @@ export component TempoDialog inherits Rectangle {
     in property <length> panel-width: 520px;
     in property <bool> bottom-sheet;
     in property <length> bottom-inset;
+    in property <length> sheet-width;
+    in property <length> sheet-height;
+    in property <Point> sheet-origin;
     in property <[TempoDialogAction]> actions;
+    private property <bool> has-sheet-bounds: root.sheet-width > 0px && root.sheet-height > 0px;
+    private property <length> overlay-width: root.has-sheet-bounds ? root.sheet-width : root.width;
+    private property <length> overlay-height: root.has-sheet-bounds ? root.sheet-height : root.height;
     private property <bool> has-actions: root.actions.length > 0 || root.confirm-label != "" || root.cancel-label != "";
     out property <bool> opened: false;
     out property <bool> presented: modal.is-open;
@@ -208,7 +214,10 @@ export component TempoDialog inherits Rectangle {
     }
 
     modal := PopupWindow {
-        x: 0px; y: 0px; width: root.width; height: root.height;
+        x: root.has-sheet-bounds ? root.sheet-origin.x - root.absolute-position.x : 0px;
+        y: root.has-sheet-bounds ? root.sheet-origin.y - root.absolute-position.y : 0px;
+        width: root.overlay-width;
+        height: root.overlay-height;
         close-policy: no-auto-close;
         forward-focus: keys;
         keys := FocusScope {
@@ -223,18 +232,23 @@ export component TempoDialog inherits Rectangle {
             TempoSurface {
                 elevated: true;
                 opacity: root.bottom-sheet ? 1 : presence.progress;
-                width: min(root.panel-width, max(0px, root.width - 32px));
-                x: (root.width - self.width) / 2;
-                height: min(root.height - 32px, panel.preferred-height);
+                width: root.bottom-sheet
+                    ? min(root.panel-width, root.overlay-width)
+                    : min(root.panel-width, max(0px, root.overlay-width - 32px));
+                x: (root.overlay-width - self.width) / 2;
+                height: root.bottom-sheet
+                    ? min(max(0px, root.overlay-height - 32px), panel.preferred-height + root.bottom-inset)
+                    : min(max(0px, root.overlay-height - 32px), panel.preferred-height);
                 y: root.bottom-sheet
-                    ? root.height - (self.height + 12px + root.bottom-inset) * presence.progress
-                    : (root.height - self.height) / 2 + 12px * (1.0 - presence.progress);
+                    ? root.overlay-height - self.height * presence.progress
+                    : (root.overlay-height - self.height) / 2 + 12px * (1.0 - presence.progress);
                 border-radius: root.bottom-sheet ? TempoTokens.radius-xl : TempoTokens.radius-lg;
                 clip: true;
                 accessible-role: groupbox; accessible-label: root.title;
                 // Intercept backdrop presses below the panel without blocking its controls.
                 TouchArea {}
                 panel := VerticalLayout {
+                    padding-bottom: root.bottom-sheet ? root.bottom-inset : 0px;
                     if root.bottom-sheet : HorizontalLayout {
                         alignment: center;
                         padding-top: 8px;
@@ -289,7 +303,7 @@ export component TempoDialog inherits Rectangle {
                     }
                     ScrollView {
                         vertical-stretch: 1;
-                        preferred-height: min(260px, inner.preferred-height);
+                        preferred-height: min(max(260px, root.overlay-height * 0.58), inner.preferred-height);
                         content-width: self.visible-width;
                         content-height: inner.preferred-height;
                         inner := VerticalLayout {
@@ -327,10 +341,52 @@ export component TempoDialog inherits Rectangle {
     }
 }
 
-export component TempoSheet inherits TempoDialog {
-    bottom-sheet: true;
-    confirm-label: "";
-    cancel-label: "";
+export component TempoSheet inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <image> icon;
+    in property <string> confirm-label: "";
+    in property <string> cancel-label: "";
+    in property <bool> destructive;
+    in property <bool> dismiss-on-backdrop: true;
+    in property <length> panel-width: 520px;
+    in property <length> bottom-inset;
+    in property <length> sheet-width;
+    in property <length> sheet-height;
+    in property <Point> sheet-origin;
+    in property <[TempoDialogAction]> actions;
+    out property <bool> opened: dialog.opened;
+    out property <bool> presented: dialog.presented;
+    out property <float> motion-progress: dialog.motion-progress;
+    callback action-selected(int);
+    callback confirmed();
+    callback cancelled();
+    callback dismissed();
+    public function show() { dialog.show(); }
+    public function close() { dialog.close(); }
+    dialog := TempoDialog {
+        width: root.width;
+        height: root.height;
+        title: root.title;
+        subtitle: root.subtitle;
+        icon: root.icon;
+        confirm-label: root.confirm-label;
+        cancel-label: root.cancel-label;
+        destructive: root.destructive;
+        dismiss-on-backdrop: root.dismiss-on-backdrop;
+        panel-width: root.panel-width;
+        bottom-sheet: true;
+        bottom-inset: root.bottom-inset;
+        sheet-width: root.sheet-width;
+        sheet-height: root.sheet-height;
+        sheet-origin: root.sheet-origin;
+        actions: root.actions;
+        action-selected(i) => { root.action-selected(i); }
+        confirmed => { root.confirmed(); }
+        cancelled => { root.cancelled(); }
+        dismissed => { root.dismissed(); }
+        @children
+    }
 }
 
 export enum TempoToastType { info, success, warning, error }
