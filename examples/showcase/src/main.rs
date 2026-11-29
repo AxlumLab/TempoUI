@@ -312,17 +312,39 @@ fn catalog_smoke_start(
         return Err("tab marker or localized refresh strings did not resolve".into());
     }
     let original_origin = ui.get_heading_origin();
-    ui.set_extra_insets(TempoInsets {
+    let original_safe_origin = ui.get_safe_area_origin();
+    let original_safe_width = ui.get_safe_area_width();
+    let original_safe_height = ui.get_safe_area_height();
+    ui.set_test_insets(TempoInsets {
         top: 21.0,
         left: 10.0,
         right: 9.0,
         bottom: 18.0,
     });
     let safe_origin = ui.get_heading_origin();
-    if (safe_origin.y - original_origin.y - 21.0).abs() > 1.0 {
-        return Err("heading was not padded by the injected safe area".into());
+    let area_origin = ui.get_safe_area_origin();
+    if (safe_origin.y - original_origin.y - 21.0).abs() > 1.0
+        || (area_origin.x - original_safe_origin.x - 10.0).abs() > 1.0
+        || (area_origin.y - original_safe_origin.y - 21.0).abs() > 1.0
+        || (original_safe_width - ui.get_safe_area_width() - 19.0).abs() > 1.0
+        || (original_safe_height - ui.get_safe_area_height() - 39.0).abs() > 1.0
+    {
+        return Err(format!(
+            "safe area did not update: heading y {} -> {}, origin ({}, {}) -> ({}, {}), size {}x{} -> {}x{}",
+            original_origin.y,
+            safe_origin.y,
+            original_safe_origin.x,
+            original_safe_origin.y,
+            area_origin.x,
+            area_origin.y,
+            original_safe_width,
+            original_safe_height,
+            ui.get_safe_area_width(),
+            ui.get_safe_area_height(),
+        )
+        .into());
     }
-    ui.set_extra_insets(TempoInsets::default());
+    ui.set_test_insets(TempoInsets::default());
     let group = ui.get_group_origin();
     click_in(ui.window(), group.x + 131.0, group.y + 23.0);
     if ui.get_group_index() != 1 {

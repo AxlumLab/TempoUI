@@ -94,6 +94,23 @@ export component App inherits Window {
 }
 ```
 
+### 移动端安全区
+
+用 `TempoWindow` 读取实时系统安全区，并传给最外层布局。
+
+```slint
+import { TempoWindow, TempoSafeArea } from "@tempo-ui";
+
+export component App inherits TempoWindow {
+    TempoSafeArea {
+        insets: root.content-insets;
+        Text { text: "Hello Tempo UI"; }
+    }
+}
+```
+
+独立页面用这一层包装；如果最外层是 `TempoNavigationShell`，直接设置 `insets: root.content-insets;`，不要重复套用。子组件如需显式设置尺寸，请绑定安全区容器的 `content-width` 和 `content-height`。背景仍可铺到边缘，桌面端安全区通常为零。
+
 ## 验证与测试
 
 ```sh

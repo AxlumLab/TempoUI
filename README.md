@@ -94,6 +94,23 @@ export component App inherits Window {
 }
 ```
 
+### Mobile safe area
+
+Use `TempoWindow` to read the live system insets and pass them to the top-level layout.
+
+```slint
+import { TempoWindow, TempoSafeArea } from "@tempo-ui";
+
+export component App inherits TempoWindow {
+    TempoSafeArea {
+        insets: root.content-insets;
+        Text { text: "Hello Tempo UI"; }
+    }
+}
+```
+
+Use either this wrapper for standalone content or `insets: root.content-insets;` on a top-level `TempoNavigationShell`. Do not inset both. For explicitly sized children, use the wrapper’s `content-width` and `content-height`. The window background stays full-bleed and the insets are normally zero on desktop.
+
 ## Verification
 
 ```sh
