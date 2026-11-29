@@ -737,9 +737,9 @@ fn run_lightweight_smoke() -> Result<()> {
 }
 
 fn main() -> Result<()> {
+    tempo_ui::fonts::configure_system_fonts()?;
     if std::env::args().any(|arg| arg == "--lightweight-smoke") {
         return run_lightweight_smoke();
     }
-    tempo_ui::fonts::configure_cjk_fallbacks()?;
     run_catalog(options()?)
 }

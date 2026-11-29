@@ -11,7 +11,7 @@
 - **克制圆角与柔和配色**：采用 `4px / 6px / 8px / 10px` 克制圆角与清晰 `1px` 描边；亮/暗两套主题均避免刺眼的纯白（`#FFFFFF`）与纯黑（`#000000`），通过画布、侧边栏、卡片与浮层四级表面色自然拉开空间层次。
 - **桌面与移动一体化适配**：`TempoNavigationShell` 自动在桌面展开侧边栏、窄 Rail（含贴底统一页面切换的 `footer-destinations`）与移动端底部导航栏之间切换；`TempoToastHost` 在桌面端以右上角通知卡片展示，在移动端以底部居中紧凑条展示；`TempoTransfer`、`TempoDatePicker`、`TempoTimePicker` 均内置窄屏布局与视口边界防溢出。
 - **统一动效体系**：全库统一使用快速响应、平滑落位的减速缓动曲线，提供 `TempoRouteTransition`（`none` / `fade-through` / `shared-axis-x` / `shared-axis-y`）及全局 `TempoMotionSettings.reduced` 减弱动态开关。
-- **跨平台 CJK 字体回退**：内置 `tempo_ui::fonts::configure_cjk_fallbacks()`，为 Slint/fontique 补全简体/繁体中文、日文、韩文的多区域与通用无衬线回退链，解决 Linux / Windows / macOS / Android 上的汉字豆腐块与混排错字问题。
+- **跟随系统字体与 CJK 回退**：支持 Android 和 Linux 桌面选择的系统界面字体，遇到缺字时保留简繁中文、日文和韩文回退。
 
 ### 暗色桌面与移动端布局
 
@@ -66,15 +66,19 @@ fn main() {
 }
 ```
 
-在 `main.rs` 创建窗口前启用 CJK 字体回退（开启 `cjk-font-fallback` feature）：
+开启 `cjk-font-fallback` feature，在 UI 线程初始化 Slint 之前配置字体：
 
 ```rust
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    tempo_ui::fonts::configure_cjk_fallbacks()?;
+    tempo_ui::fonts::configure_system_fonts()?;
     // 创建并运行 Slint 窗口...
     Ok(())
 }
 ```
+
+Android 应在 `android_main` 中、`slint::android::init(app)` 之前调用。手动设置后端时，请在 `slint::platform::set_platform(...)` 之前调用。TempoUI 会使用 Android 10 及以上的系统匹配器，也会识别 ROM 公开的、可读取的自定义字体重定向。读不到设置时会回退到可发现的系统字体。Linux 会读取 KDE 或支持的 GNOME 系桌面配置，读不到时回退到 Fontconfig。
+
+字体在启动时读取。需要手动指定时，可以在启动前将 `TEMPO_UI_FONT_FAMILY` 设为已安装的字体族，或将 `SLINT_DEFAULT_FONT` 设为可读取的字体文件路径。窗口显式设置的 `default-font-family` 或控件的 `font-family` 仍然优先。已有的 `configure_cjk_fallbacks()` 调用也会自动使用这套逻辑。
 
 在 `.slint` 中直接导入组件：
 

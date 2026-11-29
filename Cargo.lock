@@ -4246,6 +4246,8 @@ dependencies = [
 name = "tempo-ui"
 version = "0.5.0"
 dependencies = [
+ "libloading",
+ "roxmltree",
  "slint",
 ]
 
