@@ -1,9 +1,7 @@
-use std::{collections::HashMap, env, path::PathBuf};
+use std::collections::HashMap;
 
 fn main() {
-    let manifest_dir =
-        PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("Cargo manifest directory"));
-    let libraries = HashMap::from([("tempo-ui".into(), manifest_dir.join("../../ui/index.slint"))]);
+    let libraries = HashMap::from([("tempo-ui".into(), tempo_ui::slint_library_path())]);
 
     let config = slint_build::CompilerConfiguration::new()
         .with_library_paths(libraries)

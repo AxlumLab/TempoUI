@@ -50,23 +50,27 @@ cargo run -p tempo-ui-showcase -- --compact --dark # 移动端暗色
 
 ## 快速接入
 
-在应用 `build.rs` 中注册 `@tempo-ui` 库入口（推荐匹配 Slint `1.19.1`）：
+Tempo UI 需要 Rust 1.95 或更新版本。将它添加为构建依赖，Slint 编译器就能找到组件文件。
+
+```toml
+[build-dependencies]
+tempo-ui = "0.5.0"
+slint-build = "=1.19.1"
+```
+
+在应用的 `build.rs` 注册 `@tempo-ui`。
 
 ```rust
-use std::{collections::HashMap, env, path::PathBuf};
+use std::collections::HashMap;
 
 fn main() {
-    let project = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap());
-    let libraries = HashMap::from([(
-        "tempo-ui".into(),
-        project.join("vendor/TempoUI/ui/index.slint"),
-    )]);
+    let libraries = HashMap::from([("tempo-ui".into(), tempo_ui::slint_library_path())]);
     let config = slint_build::CompilerConfiguration::new().with_library_paths(libraries);
     slint_build::compile_with_config("ui/main.slint", config).unwrap();
 }
 ```
 
-开启 `cjk-font-fallback` feature，在 UI 线程初始化 Slint 之前配置字体：
+如需系统字体适配和 CJK 回退，也在 `[dependencies]` 下添加 `tempo-ui = { version = "0.5.0", features = ["cjk-font-fallback"] }`。在 UI 线程初始化 Slint 之前配置字体。
 
 ```rust
 fn main() -> Result<(), Box<dyn std::error::Error>> {
