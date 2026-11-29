@@ -125,6 +125,7 @@ export component TempoInfoBar inherits Rectangle {
 
 export component TempoSection inherits VerticalLayout {
     in property <string> title;
+    in property <bool> clip-content: true;
     spacing: TempoTokens.gap8;
     if root.title != "" : Text {
         text: root.title;
@@ -133,7 +134,7 @@ export component TempoSection inherits VerticalLayout {
         font-weight: 700;
     }
     TempoSurface {
-        clip: true;
+        clip: root.clip-content;
         VerticalLayout { @children }
     }
 }
@@ -142,6 +143,8 @@ export component TempoTile inherits TempoAction {
     in property <string> subtitle;
     in property <image> icon;
     in property <image> trailing-icon;
+    in property <bool> icon-backed: true;
+    in property <color> icon-tint: TempoTheme.primary;
     min-height: TempoTokens.tile-min-height;
     // The enclosing section clips row highlights to its own corners.
     background: !root.enabled ? transparent
@@ -155,9 +158,9 @@ export component TempoTile inherits TempoAction {
         spacing: 12px;
         if root.icon.width > 0 : Rectangle {
             width: 36px; height: 36px;
-            border-radius: TempoTokens.radius-sm;
-            background: TempoTheme.primary-soft;
-            TempoIcon { source: root.icon; tint: TempoTheme.primary; width: 20px; height: 20px; }
+            border-radius: root.icon-backed ? TempoTokens.radius-sm : 0px;
+            background: root.icon-backed ? TempoTheme.primary-soft : transparent;
+            TempoIcon { source: root.icon; tint: root.icon-tint; width: 20px; height: 20px; }
         }
         VerticalLayout {
             horizontal-stretch: 1;

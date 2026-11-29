@@ -736,8 +736,82 @@ fn run_lightweight_smoke() -> Result<()> {
     Ok(())
 }
 
+fn run_performance_smoke() -> Result<()> {
+    struct CountingOptions(Cell<usize>);
+    impl Model for CountingOptions {
+        type Data = TempoChoice;
+        fn row_count(&self) -> usize {
+            5_000
+        }
+        fn row_data(&self, row: usize) -> Option<Self::Data> {
+            self.0.set(self.0.get() + 1);
+            (row < self.row_count()).then(|| TempoChoice {
+                label: format!("Option {row}").into(),
+                enabled: true,
+            })
+        }
+        fn model_tracker(&self) -> &dyn slint::ModelTracker {
+            &()
+        }
+    }
+    let ui = TempoPerformanceWindow::new()?;
+    let options = Rc::new(CountingOptions(Cell::new(0)));
+    ui.set_options(options.clone().into());
+    ui.show()?;
+    ui.window().set_size(LogicalSize::new(360., 420.));
+    let weak = ui.as_weak();
+    let sizes = Rc::new(Cell::new((0., 0.)));
+    let samples = sizes.clone();
+    Timer::single_shot(Duration::from_millis(100), move || {
+        let ui = weak.unwrap();
+        let compact = ui.get_loading_width();
+        ui.window().set_size(LogicalSize::new(640., 420.));
+        let weak = ui.as_weak();
+        Timer::single_shot(Duration::from_millis(100), move || {
+            let ui = weak.unwrap();
+            samples.set((compact, ui.get_loading_width()));
+            ui.invoke_open_options();
+            let weak = ui.as_weak();
+            Timer::single_shot(Duration::from_millis(150), move || {
+                let ui = weak.unwrap();
+                press(ui.window(), slint::platform::Key::DownArrow);
+                press(ui.window(), slint::platform::Key::Return);
+                let _ = slint::quit_event_loop();
+            });
+        });
+    });
+    slint::run_event_loop()?;
+    let (compact, wide) = sizes.get();
+    if compact < 300.
+        || wide < compact + 200.
+        || (wide - ui.get_full_bar_width()).abs() > 1.
+        || ui.get_loading_height() != 64.
+        || ui.get_round_width() != 32.
+    {
+        return Err(format!(
+            "invalid skeleton geometry: compact={compact}, wide={wide}, bar={}, circle={}",
+            ui.get_full_bar_width(),
+            ui.get_round_width()
+        )
+        .into());
+    }
+    let reads = options.0.get();
+    if reads > 300 || ui.get_selection() != 3801 {
+        return Err(format!(
+            "large dropdown did not virtualize or navigate: reads={reads}, selected={}",
+            ui.get_selection()
+        )
+        .into());
+    }
+    println!("Skeleton geometry and 5,000-option popup passed ({reads} model reads)");
+    Ok(())
+}
+
 fn main() -> Result<()> {
     tempo_ui::fonts::configure_system_fonts()?;
+    if std::env::args().any(|arg| arg == "--performance-smoke") {
+        return run_performance_smoke();
+    }
     if std::env::args().any(|arg| arg == "--lightweight-smoke") {
         return run_lightweight_smoke();
     }

@@ -15,6 +15,7 @@ fi
 
 for renderer in "${renderers[@]}"; do
     export SLINT_BACKEND="$renderer"
+    "$showcase" --performance-smoke
     "$showcase" --smoke
     "$showcase" --compact --dark --smoke
     "$showcase" --layout --wide --smoke

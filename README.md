@@ -1,4 +1,4 @@
-# Tempo UI `v0.5.0`
+# Tempo UI `v0.5.1`
 
 **English** | [简体中文](README.zh-CN.md)
 
@@ -54,7 +54,7 @@ Tempo UI requires Rust 1.95 or newer. Add it as a build dependency so the Slint 
 
 ```toml
 [build-dependencies]
-tempo-ui = "0.5.0"
+tempo-ui = "0.5.1"
 slint-build = "=1.19.1"
 ```
 
@@ -70,7 +70,7 @@ fn main() {
 }
 ```
 
-To use the optional system font and CJK support, also add `tempo-ui = { version = "0.5.0", features = ["cjk-font-fallback"] }` under `[dependencies]`. Configure fonts on the UI thread before initializing Slint.
+To use the optional system font and CJK support, also add `tempo-ui = { version = "0.5.1", features = ["cjk-font-fallback"] }` under `[dependencies]`. Configure fonts on the UI thread before initializing Slint.
 
 ```rust
 fn main() -> Result<(), Box<dyn std::error::Error>> {

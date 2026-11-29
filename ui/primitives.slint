@@ -1,5 +1,5 @@
 import { TempoMotionSettings, TempoPresence } from "motion.slint";
-import { ListView, ScrollView } from "std-widgets.slint";
+import { ListView } from "std-widgets.slint";
 import { TempoAction, TempoIcon, TempoIconButton, TempoSurface } from "controls.slint";
 import { TempoIcons } from "icons.slint";
 import { TempoTheme, TempoTokens } from "theme.slint";
@@ -29,6 +29,10 @@ export component TempoMenuButton inherits TempoAction {
     in property <image> icon: TempoIcons.more;
     in property <bool> outline: false;
     in property <length> menu-width: 208px;
+    in property <length> viewport-bottom;
+    private property <length> popup-height: min(260px, root.items.length * 36px + 8px);
+    private property <bool> opens-above: root.viewport-bottom > 0px
+        && root.absolute-position.y + root.height + 4px + root.popup-height > root.viewport-bottom;
     out property <bool> opened: root.open-state || open-kickoff.running;
     callback chosen(int);
     private property <int> highlighted;
@@ -71,7 +75,7 @@ export component TempoMenuButton inherits TempoAction {
     }
     function choose(i: int) {
         if i >= 0 && i < root.items.length && root.items[i].enabled {
-            root.close(); root.chosen(i);
+            root.chosen(i); root.close();
         }
     }
     changed popup-open => {
@@ -99,9 +103,9 @@ export component TempoMenuButton inherits TempoAction {
     }
     popup := PopupWindow {
         x: root.width - root.menu-width;
-        y: root.height + 4px;
+        y: root.opens-above ? -root.popup-height - 4px : root.height + 4px;
         width: root.menu-width;
-        height: min(260px, root.items.length * 36px + 8px);
+        height: root.popup-height;
         close-policy: close-on-click-outside;
         forward-focus: hotkeys;
         hotkeys := FocusScope {
@@ -109,7 +113,7 @@ export component TempoMenuButton inherits TempoAction {
                 if e.text == Key.DownArrow { root.highlighted = min(root.items.length - 1, root.highlighted + 1); return accept; }
                 if e.text == Key.UpArrow { root.highlighted = max(0, root.highlighted - 1); return accept; }
                 if e.text == Key.Return || e.text == Key.Space { root.choose(root.highlighted); return accept; }
-                if e.text == Key.Escape { root.close(); return accept; }
+                if e.text == Key.Escape || e.text == Key.Back { root.close(); return accept; }
                 return reject;
             }
             TempoSurface {
@@ -118,30 +122,29 @@ export component TempoMenuButton inherits TempoAction {
                 cache-rendering-hint: appearance.progress < 0.999;
                 y: -6px * (1 - appearance.progress);
                 opacity: appearance.progress;
-                ScrollView {
+                popup-list := ListView {
+                    in property <int> active-index: root.highlighted;
+                    init => { if self.active-index >= 0 { self.ensure-row-visible(self.active-index, instant); } }
+                    changed active-index => { if self.active-index >= 0 { self.ensure-row-visible(self.active-index, instant); } }
                     x: 4px; y: 4px; width: parent.width - 8px; height: parent.height - 8px;
-                    content-width: self.visible-width;
-                    content-height: root.items.length * 36px;
-                    VerticalLayout {
-                        for item[i] in root.items : TempoAction {
-                            in property <bool> active: i == root.highlighted;
-                            changed active => { if self.active { self.ensure-visible(instant); } }
-                            height: 36px;
-                            label: item.label;
-                            enabled: item.enabled;
-                            border-radius: TempoTokens.radius-lg - TempoTokens.gap4;
-                            background: item.enabled && (self.active || self.hovered) ? TempoTheme.primary-soft : transparent;
-                            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
-                            activated => { root.choose(i); }
-                            HorizontalLayout {
-                                padding-left: 10px; padding-right: 10px;
-                                spacing: 8px; cross-axis-alignment: center;
-                                if item.icon.width > 0 : TempoIcon { source: item.icon; width: 18px; height: 18px; }
-                                Text {
-                                    text: item.label;
-                                    color: item.enabled ? TempoTheme.text-primary : TempoTheme.text-disabled;
-                                    font-size: (13px) * TempoTokens.text-scale(1rem); horizontal-stretch: 1; overflow: elide;
-                                }
+                    horizontal-scrollbar-policy: always-off;
+                    for item[i] in root.items : TempoAction {
+                        in property <bool> active: i == root.highlighted;
+                        height: 36px;
+                        label: item.label;
+                        enabled: item.enabled;
+                        border-radius: TempoTokens.radius-lg - TempoTokens.gap4;
+                        background: item.enabled && (self.active || self.hovered) ? TempoTheme.primary-soft : transparent;
+                        animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
+                        activated => { root.choose(i); }
+                        HorizontalLayout {
+                            padding-left: 10px; padding-right: 10px;
+                            spacing: 8px; cross-axis-alignment: center;
+                            if item.icon.width > 0 : TempoIcon { source: item.icon; width: 18px; height: 18px; }
+                            Text {
+                                text: item.label;
+                                color: item.enabled ? TempoTheme.text-primary : TempoTheme.text-disabled;
+                                font-size: (13px) * TempoTokens.text-scale(1rem); horizontal-stretch: 1; overflow: elide;
                             }
                         }
                     }

@@ -4244,7 +4244,7 @@ dependencies = [
 
 [[package]]
 name = "tempo-ui"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "libloading",
  "roxmltree",
@@ -4253,7 +4253,7 @@ dependencies = [
 
 [[package]]
 name = "tempo-ui-showcase"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "png",
  "slint",

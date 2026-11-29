@@ -834,12 +834,38 @@ export component TempoSkeleton inherits Rectangle {
     in property <bool> circle: false;
     in property <bool> animated: true;
     height: root.bar-height;
-    width: root.circle ? root.bar-height : 120px;
+    preferred-width: root.circle ? root.bar-height : 120px;
+    min-width: root.circle ? root.bar-height : 0px;
+    max-width: root.circle ? root.bar-height : 100000px;
+    horizontal-stretch: root.circle ? 0 : 1;
     border-radius: root.circle ? TempoTokens.radius-full : TempoTokens.radius-xs;
     background: TempoTheme.surface-pressed;
     opacity: root.animated && !TempoMotionSettings.reduced
         ? 0.55 + 0.45 * (0.5 + 0.5 * sin(360deg * mod(animation-tick(), 1.6s) / 1.6s))
         : 1.0;
+}
+
+// Placeholder for a tile with two text lines and an optional leading icon.
+export component TempoSkeletonRow inherits TempoSurface {
+    in property <length> row-height: 64px;
+    in property <bool> leading-icon: true;
+    in property <bool> animated: true;
+    height: root.row-height;
+    HorizontalLayout {
+        padding-left: 14px; padding-right: 14px;
+        spacing: TempoTokens.gap10;
+        cross-axis-alignment: center;
+        if root.leading-icon : TempoSkeleton {
+            circle: true; bar-height: 32px; animated: root.animated;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: TempoTokens.gap6;
+            TempoSkeleton { bar-height: 14px; max-width: 190px; animated: root.animated; }
+            TempoSkeleton { bar-height: 10px; max-width: 126px; animated: root.animated; }
+        }
+    }
 }
 
 export component TempoSplitButton inherits Rectangle {

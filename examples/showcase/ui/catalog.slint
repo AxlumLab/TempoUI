@@ -1,7 +1,7 @@
 import {
     TempoTheme, TempoIcons, TempoInsets, TempoWindow, TempoSafeArea, TempoNavigationShell, TempoPage, TempoPageHead, TempoAppBar,
     TempoSection, TempoCard, TempoInfoBar, TempoExpander, TempoPagination, TempoStepBar, TempoBreadcrumb, TempoAvatar, TempoStatCard, TempoProgressRing, TempoTimeline, TempoKeyValue, TempoBanner, TempoTabBar, TempoTable, TempoTreeView, TempoTreeNode, TempoColorPicker, TempoCalendar, TempoCarousel, TempoTransfer, TempoDivider, TempoButton, TempoIconButton, TempoFloatingActionButton, TempoButtonGroupTabBar,
-    TempoComboBox, TempoDialog, TempoDrawer, TempoPopover, TempoDatePicker, TempoTimePicker, TempoImageViewer, TempoToastHost, TempoTextField, TempoTextArea, TempoCheckBox, TempoRadioButton, TempoSpinBox, TempoBadge, TempoChip, TempoRate, TempoSkeleton, TempoSplitButton, TempoLink, TempoKeyCap, TempoStatusDot, TempoRadioTile, TempoSwitchTile, TempoSlider, TempoRangeSlider, TempoProgressBar,
+    TempoChoice, TempoComboBox, TempoDialog, TempoDrawer, TempoPopover, TempoDatePicker, TempoTimePicker, TempoImageViewer, TempoToastHost, TempoTextField, TempoTextArea, TempoCheckBox, TempoRadioButton, TempoSpinBox, TempoBadge, TempoChip, TempoRate, TempoSkeleton, TempoSkeletonRow, TempoSplitButton, TempoLink, TempoKeyCap, TempoStatusDot, TempoRadioTile, TempoSwitchTile, TempoSlider, TempoRangeSlider, TempoProgressBar,
     TempoRefresh, TempoRefreshText, TempoSurface, TempoClickableSurface, TempoAdaptiveSplit, TempoDetailPresentation, TempoSplitPane,
     TempoPresence, TempoRouteMotion, TempoRouteTransition, TempoMotionSettings, TempoVirtualList, TempoReorderList, TempoReorderItem,
     TempoMenuButton, TempoIndexedStack, TempoStackPage
@@ -365,7 +365,7 @@ export component TempoCatalogWindow inherits TempoWindow {
                         spacing: 2px;
                         TempoKeyValue { label: "Server"; value: "https://music.local"; copyable: true; copied(v) => { toasts.show("Copied", v, success, 2s); } }
                         TempoKeyValue { label: "Format"; value: "FLAC · 24-bit / 96kHz"; }
-                        TempoKeyValue { label: "Version"; value: "0.5.0"; }
+                        TempoKeyValue { label: "Version"; value: "0.5.1"; }
                     }
                 }
                 TempoTabBar {
@@ -741,7 +741,7 @@ export component TempoCatalogWindow inherits TempoWindow {
             TempoCard {
                 title: "TempoUI";
                 subtitle: "Cross-platform Slint component library";
-                TempoKeyValue { label: "Version"; value: "0.5.0"; }
+                TempoKeyValue { label: "Version"; value: "0.5.1"; }
                 TempoKeyValue { label: "Motion"; value: "Emphasized Decelerate"; }
                 TempoKeyValue { label: "Navigation"; value: "Unified Rail + Footer + Bottom Bar"; }
             }
@@ -842,5 +842,31 @@ export component TempoDialogSmokeWindow inherits TempoWindow {
         confirm-label: "Sign out";
         cancel-label: "Cancel";
         confirmed => { root.confirmations += 1; }
+    }
+}
+
+// Real popup and loading rows, isolated from the rest of the catalog.
+export component TempoPerformanceWindow inherits TempoWindow {
+    preferred-width: 360px;
+    preferred-height: 420px;
+    in property <[TempoChoice]> options;
+    out property <length> loading-width: loading.width;
+    out property <length> loading-height: loading.height;
+    out property <length> full-bar-width: full-bar.width;
+    out property <length> round-width: round.width;
+    out property <int> selection: combo.selected;
+    public function open-options() { combo.open(); }
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        loading := TempoSkeletonRow { row-height: 64px; }
+        full-bar := TempoSkeleton { bar-height: 16px; }
+        HorizontalLayout {
+            round := TempoSkeleton { circle: true; bar-height: 32px; }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        combo := TempoComboBox { items: root.options; selected: 3800; }
+        Rectangle { vertical-stretch: 1; }
     }
 }

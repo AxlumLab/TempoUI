@@ -82,6 +82,8 @@ export component TempoAppBar inherits Rectangle {
 
 export component TempoPageHead inherits HorizontalLayout {
     in property <string> title;
+    in property <string> title-prefix;
+    in property <color> title-prefix-color: TempoTheme.primary;
     in property <string> subtitle;
     in property <bool> show-navigation;
     in property <bool> close-instead;
@@ -95,7 +97,19 @@ export component TempoPageHead inherits HorizontalLayout {
     }
     VerticalLayout {
         horizontal-stretch: 1; spacing: TempoTokens.gap4;
-        Text { text: root.title; color: TempoTheme.text-primary; font-size: (22px) * TempoTokens.text-scale(1rem); font-weight: 800; overflow: elide; }
+        if root.title-prefix == "" : Text { text: root.title; color: TempoTheme.text-primary; font-size: (22px) * TempoTokens.text-scale(1rem); font-weight: 800; overflow: elide; }
+        if root.title-prefix != "" : HorizontalLayout {
+            spacing: 0px;
+            Text {
+                text: root.title-prefix; color: root.title-prefix-color;
+                font-size: 22px * TempoTokens.text-scale(1rem); font-weight: 800;
+            }
+            Text {
+                text: root.title; color: TempoTheme.text-primary;
+                font-size: 22px * TempoTokens.text-scale(1rem); font-weight: 800;
+                overflow: elide; horizontal-stretch: 1; min-width: 0px;
+            }
+        }
         if root.subtitle != "" : Text { text: root.subtitle; color: TempoTheme.text-secondary; font-size: (12px) * TempoTokens.text-scale(1rem); font-weight: 500; overflow: elide; }
     }
     @children
@@ -116,6 +130,7 @@ export component TempoPage inherits Rectangle {
             content-width: self.visible-width;
             content-height: body.preferred-height;
             body := VerticalLayout {
+                alignment: start;
                 padding-left: root.content-padding-left; padding-right: root.content-padding-right;
                 padding-top: root.content-padding-top; padding-bottom: root.content-padding-bottom + root.bottom-padding;
                 spacing: root.spacing;
@@ -133,6 +148,7 @@ export component TempoNavigationShell inherits Rectangle {
     in property <TempoInsets> insets;
     in property <bool> auto-extend: true;
     in property <bool> show-bottom-bar: true;
+    in property <bool> show-navigation: true;
     out property <bool> compact: root.width < TempoTokens.rail-breakpoint;
     out property <bool> extended: root.auto-extend && root.width >= TempoTokens.extended-rail-breakpoint;
     private property <length> rail-width: root.compact ? 0px
@@ -142,6 +158,7 @@ export component TempoNavigationShell inherits Rectangle {
         duration: TempoTokens.motion-medium;
         easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
     }
+    private property <length> content-rail-offset: root.show-navigation ? root.rail-width : 0px;
     callback selected-index(int);
     callback footer-selected(int);
     background: TempoTheme.background;
@@ -151,19 +168,19 @@ export component TempoNavigationShell inherits Rectangle {
             vertical-stretch: 1;
             // Content painted first so the NavRail's right drop-shadow casts cleanly over the body.
             TempoNavigationContent {
-                x: root.rail-width;
+                x: root.content-rail-offset;
                 y: 0px;
-                width: max(0px, parent.width - root.rail-width);
+                width: max(0px, parent.width - root.content-rail-offset);
                 height: parent.height;
                 insets: {
-                    left: root.compact ? root.insets.left : 0px,
+                    left: root.compact || !root.show-navigation ? root.insets.left : 0px,
                     right: root.insets.right,
                     top: root.insets.top,
-                    bottom: root.compact && root.show-bottom-bar ? 0px : root.insets.bottom,
+                    bottom: root.show-navigation && root.compact && root.show-bottom-bar ? 0px : root.insets.bottom,
                 };
                 @children
             }
-            if !root.compact : Rectangle {
+            if root.show-navigation && !root.compact : Rectangle {
                 x: 0px;
                 y: 0px;
                 width: root.rail-width;
@@ -213,7 +230,7 @@ export component TempoNavigationShell inherits Rectangle {
                 }
             }
         }
-        if root.compact && root.show-bottom-bar : Rectangle {
+        if root.show-navigation && root.compact && root.show-bottom-bar : Rectangle {
             height: TempoTokens.bottom-tab-height + root.insets.bottom;
             background: TempoTheme.surface-elevated;
             drop-shadow-blur: TempoTheme.dark ? 20px : 14px;
