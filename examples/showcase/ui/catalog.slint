@@ -816,3 +816,31 @@ export component TempoCatalogWindow inherits TempoWindow {
     }
     changed tab => { if root.tab == 1 { layout-tab.focus(); } }
 }
+
+// Fixed geometry for exercising a real popup button with mobile motion policy.
+export component TempoDialogSmokeWindow inherits TempoWindow {
+    width: 420px;
+    height: 640px;
+    in-out property <int> confirmations;
+    out property <bool> presented: dialog.presented;
+    out property <float> motion-progress: dialog.motion-progress;
+    out property <float> route-progress: routes.progress;
+    private property <int> route;
+    public function switch-route() { root.route += 1; }
+    routes := TempoRouteMotion {
+        route-key: root.route;
+        transition: fade-through;
+        Rectangle { width: 64px; height: 64px; background: TempoTheme.primary; }
+    }
+    public function show-dialog() { dialog.show(); }
+    init => { TempoMotionSettings.lightweight = true; }
+    dialog := TempoDialog {
+        width: root.width; height: root.height;
+        title: "Sign out?";
+        panel-width: 320px;
+        bottom-sheet: true;
+        confirm-label: "Sign out";
+        cancel-label: "Cancel";
+        confirmed => { root.confirmations += 1; }
+    }
+}

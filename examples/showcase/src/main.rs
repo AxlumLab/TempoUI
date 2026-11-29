@@ -48,7 +48,7 @@ fn options() -> Result<Options> {
             "--smoke" => options.smoke = true,
             "--help" | "-h" => {
                 println!(
-                    "tempo-ui-showcase [--compact] [--dark] [--layout|--lists] [--wide] [--screenshot PATH] [--smoke|--motion-smoke]"
+                    "tempo-ui-showcase [--compact] [--dark] [--layout|--lists] [--wide] [--screenshot PATH] [--smoke|--motion-smoke|--lightweight-smoke]"
                 );
                 std::process::exit(0);
             }
@@ -392,14 +392,6 @@ fn catalog_smoke_start(
         )
         .into());
     }
-    ui.invoke_show_dialog();
-    if !ui.get_dialog_open() {
-        return Err("dialog did not open".into());
-    }
-    press(ui.window(), Key::Escape);
-    if ui.get_dialog_open() {
-        return Err("Escape did not dismiss dialog".into());
-    }
     ui.set_tab(1);
     if ui.get_wide_split() == compact || ui.get_three_pane() != wide {
         return Err("adaptive split did not match the viewport".into());
@@ -429,6 +421,16 @@ fn catalog_smoke_start(
     ui.invoke_preview_toast();
     if !ui.get_toast_visible() {
         return Err("toast did not open".into());
+    }
+    // Popup teardown runs on the next event-loop tick; do not click underlying
+    // controls in the same synchronous test callback after requesting close.
+    ui.invoke_show_dialog();
+    if !ui.get_dialog_open() {
+        return Err("dialog did not open".into());
+    }
+    press(ui.window(), Key::Escape);
+    if ui.get_dialog_open() {
+        return Err("Escape did not dismiss dialog".into());
     }
     Ok(())
 }
@@ -680,7 +682,64 @@ fn run_motion_smoke(ui: &TempoCatalogWindow, screenshot: Option<String>) -> Resu
     Ok(())
 }
 
+fn run_lightweight_smoke() -> Result<()> {
+    let ui = TempoDialogSmokeWindow::new()?;
+    ui.show()?;
+    let saw_dialog_motion = Rc::new(Cell::new(false));
+    let saw_route_motion = Rc::new(Cell::new(false));
+    let (dialog_sample, route_sample) = (saw_dialog_motion.clone(), saw_route_motion.clone());
+    let weak = ui.as_weak();
+    Timer::single_shot(Duration::from_millis(100), move || {
+        let ui = weak.unwrap();
+        ui.invoke_switch_route();
+        ui.invoke_show_dialog();
+        let weak = ui.as_weak();
+        let start = Instant::now();
+        let sample = Timer::default();
+        let keep_alive = Rc::new(sample);
+        let stop = Rc::downgrade(&keep_alive);
+        keep_alive.start(
+            slint::TimerMode::Repeated,
+            Duration::from_millis(20),
+            move || {
+                let ui = weak.unwrap();
+                let mid = |value: f32| value > 0.0 && value < 1.0;
+                dialog_sample.set(dialog_sample.get() || mid(ui.get_motion_progress()));
+                route_sample.set(route_sample.get() || mid(ui.get_route_progress()));
+                if start.elapsed() >= Duration::from_millis(250) {
+                    stop.upgrade().unwrap().stop();
+                    click_in(ui.window(), 320.0, 610.0);
+                }
+            },
+        );
+        Timer::single_shot(Duration::from_millis(470), move || {
+            keep_alive.stop();
+            let _ = slint::quit_event_loop();
+        });
+    });
+    slint::run_event_loop()?;
+    if !saw_dialog_motion.get()
+        || !saw_route_motion.get()
+        || ui.get_confirmations() != 1
+        || ui.get_presented()
+    {
+        return Err(format!(
+            "mobile dialog motion={}, route motion={}, confirmations={}, still presented={}",
+            saw_dialog_motion.get(),
+            saw_route_motion.get(),
+            ui.get_confirmations(),
+            ui.get_presented()
+        )
+        .into());
+    }
+    println!("Tempo UI lightweight confirmation smoke check passed");
+    Ok(())
+}
+
 fn main() -> Result<()> {
+    if std::env::args().any(|arg| arg == "--lightweight-smoke") {
+        return run_lightweight_smoke();
+    }
     tempo_ui::fonts::configure_cjk_fallbacks()?;
     run_catalog(options()?)
 }

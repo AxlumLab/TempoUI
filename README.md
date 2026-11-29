@@ -111,6 +111,12 @@ export component App inherits TempoWindow {
 
 Use either this wrapper for standalone content or `insets: root.content-insets;` on a top-level `TempoNavigationShell`. Do not inset both. For explicitly sized children, use the wrapper’s `content-width` and `content-height`. The window background stays full-bleed and the insets are normally zero on desktop.
 
+### Mobile navigation and rendering
+
+Wrap the window content in `TempoBackHandler`, forward the window’s focus to it, and handle `go-back` with your route stack. Return `false` at the root to allow the platform’s default action. Keep modal focus in the popup so it closes first.
+
+Mobile defaults to `TempoMotionSettings.lightweight`: sheets, dialogs, toasts and route changes retain short transitions without animating full-window opacity. Android typography uses the system font scale via `TempoTokens.text-scale(1rem)`; desktop font sizes are unchanged.
+
 ## Verification
 
 ```sh

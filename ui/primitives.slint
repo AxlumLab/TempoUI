@@ -29,9 +29,11 @@ export component TempoMenuButton inherits TempoAction {
     in property <image> icon: TempoIcons.more;
     in property <bool> outline: false;
     in property <length> menu-width: 208px;
-    out property <bool> opened: popup.is-open;
+    out property <bool> opened: root.open-state || open-kickoff.running;
     callback chosen(int);
     private property <int> highlighted;
+    private property <bool> open-state: false;
+    private property <bool> popup-open: popup.is-open;
     width: 36px;
     height: 36px;
     label: "Actions";
@@ -41,19 +43,60 @@ export component TempoMenuButton inherits TempoAction {
     background: root.opened || root.pressed ? TempoTheme.surface-pressed
         : root.hovered ? TempoTheme.surface-alt
         : root.outline ? TempoTheme.surface : transparent;
-    animate background, border-color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+    animate background, border-color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
     accessible-expandable: true;
     accessible-expanded: root.opened;
     accessible-action-expand => { root.open(); }
-    activated => { if root.opened { popup.close(); } else { root.open(); } }
-    public function open() { if root.enabled && root.items.length > 0 { root.highlighted = 0; popup.show(); } }
-    function choose(i: int) {
-        if i >= 0 && i < root.items.length && root.items[i].enabled {
-            popup.close(); root.chosen(i);
+    activated => { if root.opened { root.close(); } else { root.open(); } }
+    public function open() {
+        if root.enabled && root.items.length > 0 {
+            close-timer.running = false;
+            root.highlighted = 0;
+            if !popup.is-open {
+                popup.show();
+                if TempoMotionSettings.reduced {
+                    root.open-state = true;
+                } else {
+                    open-kickoff.running = true;
+                }
+            } else {
+                root.open-state = true;
+            }
         }
     }
+    public function close() {
+        open-kickoff.running = false;
+        root.open-state = false;
+        if popup.is-open { popup.close(); }
+    }
+    function choose(i: int) {
+        if i >= 0 && i < root.items.length && root.items[i].enabled {
+            root.close(); root.chosen(i);
+        }
+    }
+    changed popup-open => {
+        if !root.popup-open {
+            open-kickoff.running = false;
+            root.open-state = false;
+        }
+    }
+    open-kickoff := Timer {
+        interval: 16ms;
+        running: false;
+        triggered => { self.running = false; if popup.is-open { root.open-state = true; } }
+    }
+    close-timer := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => { self.running = false; if !root.open-state && popup.is-open { popup.close(); } }
+    }
     TempoIcon { source: root.icon; width: 20px; height: 20px; }
-    appearance := TempoPresence { active: popup.is-open; enter-time: TempoTokens.motion-short; }
+    appearance := TempoPresence {
+        active: root.open-state;
+        enter-time: TempoTokens.motion-short;
+        exit-time: 110ms;
+        exited => { if !root.open-state { close-timer.running = true; } }
+    }
     popup := PopupWindow {
         x: root.width - root.menu-width;
         y: root.height + 4px;
@@ -66,12 +109,13 @@ export component TempoMenuButton inherits TempoAction {
                 if e.text == Key.DownArrow { root.highlighted = min(root.items.length - 1, root.highlighted + 1); return accept; }
                 if e.text == Key.UpArrow { root.highlighted = max(0, root.highlighted - 1); return accept; }
                 if e.text == Key.Return || e.text == Key.Space { root.choose(root.highlighted); return accept; }
-                if e.text == Key.Escape { popup.close(); return accept; }
+                if e.text == Key.Escape { root.close(); return accept; }
                 return reject;
             }
             TempoSurface {
                 elevated: true;
                 clip: true;
+                cache-rendering-hint: appearance.progress < 0.999;
                 y: -6px * (1 - appearance.progress);
                 opacity: appearance.progress;
                 ScrollView {
@@ -87,6 +131,7 @@ export component TempoMenuButton inherits TempoAction {
                             enabled: item.enabled;
                             border-radius: TempoTokens.radius-lg - TempoTokens.gap4;
                             background: item.enabled && (self.active || self.hovered) ? TempoTheme.primary-soft : transparent;
+                            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
                             activated => { root.choose(i); }
                             HorizontalLayout {
                                 padding-left: 10px; padding-right: 10px;
@@ -95,7 +140,7 @@ export component TempoMenuButton inherits TempoAction {
                                 Text {
                                     text: item.label;
                                     color: item.enabled ? TempoTheme.text-primary : TempoTheme.text-disabled;
-                                    font-size: 13px; horizontal-stretch: 1; overflow: elide;
+                                    font-size: (13px) * TempoTokens.text-scale(1rem); horizontal-stretch: 1; overflow: elide;
                                 }
                             }
                         }
@@ -153,8 +198,8 @@ export component TempoReorderList inherits Rectangle {
                     activated => { root.activated(i); }
                     VerticalLayout {
                         alignment: center; spacing: 3px;
-                        Text { text: item.label; color: TempoTheme.text-primary; font-size: 14px; overflow: elide; }
-                        if item.subtitle != "" : Text { text: item.subtitle; color: TempoTheme.text-secondary; font-size: 11px; overflow: elide; }
+                        Text { text: item.label; color: TempoTheme.text-primary; font-size: (14px) * TempoTokens.text-scale(1rem); overflow: elide; }
+                        if item.subtitle != "" : Text { text: item.subtitle; color: TempoTheme.text-secondary; font-size: (11px) * TempoTokens.text-scale(1rem); overflow: elide; }
                     }
                 }
                 TempoIconButton {

@@ -41,6 +41,12 @@ export global TempoTheme {
 }
 
 export global TempoTokens {
+    // On Android Slint's platform rem reflects Configuration.fontScale.
+    // Keep desktop metrics unchanged for existing applications.
+    public pure function text-scale(platform-em: length) -> float {
+        return Platform.os == OperatingSystemType.android ? platform-em / 14px : 1.0;
+    }
+
     out property <length> radius-xs: 4px;
     out property <length> radius-sm: 6px;
     out property <length> radius-md: 8px;
@@ -79,9 +85,9 @@ export global TempoTokens {
     out property <length> border-width: 1px;
     out property <duration> fast: 120ms;
     out property <duration> normal: 180ms;
-    out property <duration> motion-short: 150ms;
-    out property <duration> motion-medium: 220ms;
-    out property <duration> motion-emphasized: 300ms;
+    out property <duration> motion-short: 140ms;
+    out property <duration> motion-medium: 200ms;
+    out property <duration> motion-emphasized: 260ms;
     out property <length> motion-axis-distance: 24px;
     out property <length> rail-breakpoint: 720px;
     out property <length> extended-rail-breakpoint: 1100px;

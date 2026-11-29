@@ -111,6 +111,12 @@ export component App inherits TempoWindow {
 
 独立页面用这一层包装；如果最外层是 `TempoNavigationShell`，直接设置 `insets: root.content-insets;`，不要重复套用。子组件如需显式设置尺寸，请绑定安全区容器的 `content-width` 和 `content-height`。背景仍可铺到边缘，桌面端安全区通常为零。
 
+### 移动端返回与渲染
+
+用 `TempoBackHandler` 包住窗口内容，把窗口焦点转给它，在 `go-back` 中处理路由退栈。到根页时返回 `false`，交给系统默认处理。弹窗保留自己的焦点，可优先关闭。
+
+移动端默认使用 `TempoMotionSettings.lightweight`，底部面板、弹窗、提示条和页面切换仍有短过渡，但不对整窗做透明度动画。Android 字体通过 `TempoTokens.text-scale(1rem)` 跟随系统字号，桌面字号保持不变。
+
 ## 验证与测试
 
 ```sh

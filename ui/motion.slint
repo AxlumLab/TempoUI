@@ -3,6 +3,9 @@ import { TempoTokens } from "theme.slint";
 export global TempoMotionSettings {
     // Slint also respects the native reduced-motion setting on supported backends.
     in-out property <bool> reduced: false;
+    // On mobile, favor cached layer rendering and shorter travel over heavy shadows.
+    out property <bool> mobile: Platform.os == OperatingSystemType.android || Platform.os == OperatingSystemType.ios;
+    in-out property <bool> lightweight: self.mobile;
 }
 
 /// Page transition presets supporting sibling fade, shared-axis hierarchy,
@@ -24,15 +27,30 @@ export component TempoPresence inherits Rectangle {
     in property <bool> active;
     in property <duration> enter-time: TempoTokens.motion-medium;
     in property <duration> exit-time: TempoTokens.motion-short;
-    out property <float> progress: root.active ? 1.0 : 0.0;
+    out property <float> progress: 0.0;
     out property <bool> present: root.active || root.progress > 0.0;
     callback exited();
-    animate progress {
-        enabled: !TempoMotionSettings.reduced;
-        duration: root.active ? root.enter-time : root.exit-time;
-        // Emphasized decelerate curve.
-        easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
-    }
+
+    states [
+        shown when root.active : {
+            progress: 1.0;
+            in {
+                animate progress {
+                    duration: TempoMotionSettings.reduced ? 0ms : root.enter-time;
+                    // Smooth ease-out-cubic deceleration for crisp, gliding entries.
+                    easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
+                }
+            }
+            out {
+                animate progress {
+                    duration: TempoMotionSettings.reduced ? 0ms : root.exit-time;
+                    // Quick accelerate exit so overlays dismiss cleanly without lingering.
+                    easing: cubic-bezier(0.4, 0.0, 1.0, 1.0);
+                }
+            }
+        }
+    ]
+
     changed present => { if !root.present { root.exited(); } }
 }
 
@@ -48,8 +66,9 @@ export component TempoRouteMotion inherits Rectangle {
     in property <int> direction: 1;
     in property <bool> enabled: true;
     in property <length> travel: TempoTokens.motion-axis-distance;
-    in property <duration> enter-time: TempoTokens.motion-medium;
+    in property <duration> enter-time: 220ms;
     private property <bool> active-motion: root.enabled && !TempoMotionSettings.reduced && root.transition != TempoRouteTransition.none;
+    private property <length> effective-travel: min(root.travel, 32px);
     private property <bool> moving: false;
     private property <int> enter-direction: 1;
     private property <TempoRouteTransition> enter-transition: TempoRouteTransition.shared-axis-x;
@@ -58,8 +77,8 @@ export component TempoRouteMotion inherits Rectangle {
     animate enter-progress {
         enabled: !root.moving && root.active-motion;
         duration: root.enter-time;
-        // Emphasized decelerate curve: fast initial response, smooth settle.
-        easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
+        // Ease-out-cubic glide matching FinUI/Fluent spatial rhythm.
+        easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
     }
     changed route-key => {
         if root.active-motion {
@@ -70,22 +89,28 @@ export component TempoRouteMotion inherits Rectangle {
         }
     }
     kickoff := Timer {
-        // Give Slint one frame to apply the reset before easing in.
+        // Give Slint one frame to commit the reset before easing in.
         interval: 16ms;
         running: false;
         triggered => { self.running = false; root.moving = false; }
     }
     clip: true;
     Rectangle {
+        cache-rendering-hint: root.progress < 0.999;
         x: root.enter-transition == TempoRouteTransition.shared-axis-x
-            ? (1.0 - root.progress) * root.travel * root.enter-direction
+            ? (1.0 - root.progress) * root.effective-travel * root.enter-direction
             : 0px;
         y: root.enter-transition == TempoRouteTransition.shared-axis-y
-            ? (1.0 - root.progress) * root.travel * root.enter-direction
+            ? (1.0 - root.progress) * root.effective-travel * root.enter-direction
             : 0px;
         width: root.width;
         height: root.height;
-        opacity: root.active-motion ? root.progress : 1.0;
+        // Start from subtle non-zero opacity on axis transitions to prevent a white flash.
+        opacity: root.active-motion
+            ? (root.enter-transition == TempoRouteTransition.fade-through
+                ? root.progress
+                : (TempoMotionSettings.lightweight ? 0.35 + 0.65 * root.progress : 0.15 + 0.85 * root.progress))
+            : 1.0;
         @children
     }
 }
