@@ -50,23 +50,27 @@ Both FemtoVG and software rendering are supported (`SLINT_BACKEND=winit-software
 
 ## Quick Start
 
-Register the `@tempo-ui` library path in your application's `build.rs` (tested with Slint `1.19.1`):
+Tempo UI requires Rust 1.95 or newer. Add it as a build dependency so the Slint compiler can find its components.
+
+```toml
+[build-dependencies]
+tempo-ui = "0.5.0"
+slint-build = "=1.19.1"
+```
+
+Register `@tempo-ui` in your application's `build.rs`.
 
 ```rust
-use std::{collections::HashMap, env, path::PathBuf};
+use std::collections::HashMap;
 
 fn main() {
-    let project = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap());
-    let libraries = HashMap::from([(
-        "tempo-ui".into(),
-        project.join("vendor/TempoUI/ui/index.slint"),
-    )]);
+    let libraries = HashMap::from([("tempo-ui".into(), tempo_ui::slint_library_path())]);
     let config = slint_build::CompilerConfiguration::new().with_library_paths(libraries);
     slint_build::compile_with_config("ui/main.slint", config).unwrap();
 }
 ```
 
-Enable the `cjk-font-fallback` feature and configure fonts on the UI thread before initializing Slint:
+To use the optional system font and CJK support, also add `tempo-ui = { version = "0.5.0", features = ["cjk-font-fallback"] }` under `[dependencies]`. Configure fonts on the UI thread before initializing Slint.
 
 ```rust
 fn main() -> Result<(), Box<dyn std::error::Error>> {
