@@ -50,28 +50,46 @@ export component TempoNavItem inherits TempoAction {
         : root.active && root.hovered ? TempoTheme.primary-subtle
         : root.active ? TempoTheme.primary-soft
         : root.hovered ? TempoTheme.surface-alt : transparent;
-    animate background, border-color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+    animate background, border-color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
 
-    // Mobile Bottom Bar: clean icon + label (no oval pill background or border)
-    if root.bottom : VerticalLayout {
-        alignment: center;
-        spacing: 4px;
-        HorizontalLayout {
-            alignment: center;
-            TempoNavIcon {
-                icon: root.visible-icon;
-                ink: root.icon-ink;
-                badge: root.badge;
-                size: 22px;
+    // Mobile Bottom Bar: Fluent top pill indicator + icon + label
+    if root.bottom : Rectangle {
+        // Top pill indicator matching FinUI's FUIBottomTabBar
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: 3px;
+            width: root.active ? 26px : 0px;
+            height: 3px;
+            border-radius: TempoTokens.radius-full;
+            background: TempoTheme.primary;
+            opacity: root.active ? 1.0 : 0.0;
+            animate width, opacity {
+                enabled: !TempoMotionSettings.reduced;
+                duration: TempoTokens.fast;
+                easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
             }
         }
-        Text {
-            text: root.label;
-            color: root.label-ink;
-            font-size: 11px;
-            font-weight: root.active ? 700 : 500;
-            horizontal-alignment: center;
-            overflow: elide;
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            HorizontalLayout {
+                alignment: center;
+                TempoNavIcon {
+                    icon: root.visible-icon;
+                    ink: root.icon-ink;
+                    badge: root.badge;
+                    size: 22px;
+                }
+            }
+            Text {
+                text: root.label;
+                color: root.label-ink;
+                font-size: (11px) * TempoTokens.text-scale(1rem);
+                font-weight: root.active ? 700 : 500;
+                horizontal-alignment: center;
+                overflow: elide;
+                animate color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
+            }
         }
     }
 
@@ -90,12 +108,13 @@ export component TempoNavItem inherits TempoAction {
                 y: (parent.height - self.height) / 2;
                 width: 3px;
                 height: root.active ? 18px : 0px;
+                opacity: root.active ? 1.0 : 0.0;
                 border-radius: TempoTokens.radius-full;
                 background: TempoTheme.primary;
-                animate height {
+                animate height, opacity {
                     enabled: !TempoMotionSettings.reduced;
-                    duration: TempoTokens.motion-short;
-                    easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
+                    duration: TempoTokens.fast;
+                    easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
                 }
             }
         }
@@ -103,10 +122,11 @@ export component TempoNavItem inherits TempoAction {
         Text {
             text: root.label;
             color: root.label-ink;
-            font-size: 13px;
+            font-size: (13px) * TempoTokens.text-scale(1rem);
             font-weight: root.active ? 700 : 500;
             overflow: elide;
             horizontal-stretch: 1;
+            animate color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
         }
     }
 
@@ -118,12 +138,13 @@ export component TempoNavItem inherits TempoAction {
             y: (parent.height - self.height) / 2;
             width: 3px;
             height: root.active ? 20px : 0px;
+            opacity: root.active ? 1.0 : 0.0;
             border-radius: TempoTokens.radius-full;
             background: TempoTheme.primary;
-            animate height {
+            animate height, opacity {
                 enabled: !TempoMotionSettings.reduced;
-                duration: TempoTokens.motion-short;
-                easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
+                duration: TempoTokens.fast;
+                easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
             }
         }
         VerticalLayout {
@@ -135,10 +156,11 @@ export component TempoNavItem inherits TempoAction {
             Text {
                 text: root.label;
                 color: root.label-ink;
-                font-size: 10px;
+                font-size: (10px) * TempoTokens.text-scale(1rem);
                 font-weight: root.active ? 700 : 500;
                 horizontal-alignment: center;
                 overflow: elide;
+                animate color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
             }
         }
     }

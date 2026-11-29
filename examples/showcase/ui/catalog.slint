@@ -1,5 +1,5 @@
 import {
-    TempoTheme, TempoIcons, TempoInsets, TempoNavigationShell, TempoPage, TempoPageHead, TempoAppBar,
+    TempoTheme, TempoIcons, TempoInsets, TempoWindow, TempoSafeArea, TempoNavigationShell, TempoPage, TempoPageHead, TempoAppBar,
     TempoSection, TempoCard, TempoInfoBar, TempoExpander, TempoPagination, TempoStepBar, TempoBreadcrumb, TempoAvatar, TempoStatCard, TempoProgressRing, TempoTimeline, TempoKeyValue, TempoBanner, TempoTabBar, TempoTable, TempoTreeView, TempoTreeNode, TempoColorPicker, TempoCalendar, TempoCarousel, TempoTransfer, TempoDivider, TempoButton, TempoIconButton, TempoFloatingActionButton, TempoButtonGroupTabBar,
     TempoComboBox, TempoDialog, TempoDrawer, TempoPopover, TempoDatePicker, TempoTimePicker, TempoImageViewer, TempoToastHost, TempoTextField, TempoTextArea, TempoCheckBox, TempoRadioButton, TempoSpinBox, TempoBadge, TempoChip, TempoRate, TempoSkeleton, TempoSplitButton, TempoLink, TempoKeyCap, TempoStatusDot, TempoRadioTile, TempoSwitchTile, TempoSlider, TempoRangeSlider, TempoProgressBar,
     TempoRefresh, TempoRefreshText, TempoSurface, TempoClickableSurface, TempoAdaptiveSplit, TempoDetailPresentation, TempoSplitPane,
@@ -7,7 +7,7 @@ import {
     TempoMenuButton, TempoIndexedStack, TempoStackPage
 } from "@tempo-ui";
 
-export component TempoCatalogWindow inherits Window {
+export component TempoCatalogWindow inherits TempoWindow {
     title: "Tempo UI · Components";
     preferred-width: 1180px;
     preferred-height: 820px;
@@ -30,13 +30,8 @@ export component TempoCatalogWindow inherits Window {
     changed detail => { if root.detail >= 0 { root.last-detail = root.detail; } }
     out property <float> detail-progress: route-motion.progress;
     in-out property <TempoDetailPresentation> presentation: page;
-    in property <TempoInsets> extra-insets;
-    private property <TempoInsets> insets: {
-        left: root.safe-area-insets.left + root.extra-insets.left,
-        top: root.safe-area-insets.top + root.extra-insets.top,
-        right: root.safe-area-insets.right + root.extra-insets.right,
-        bottom: root.safe-area-insets.bottom + root.extra-insets.bottom,
-    };
+    in property <TempoInsets> test-insets;
+    extra-insets: root.test-insets;
     out property <bool> dialog-open: modal.opened;
     out property <bool> dialog-presented: modal.presented;
     out property <float> dialog-progress: modal.motion-progress;
@@ -76,6 +71,9 @@ export component TempoCatalogWindow inherits Window {
     out property <bool> radio-focus-ring: local-radio.focus-ring-visible;
     out property <Point> field-center: { x: field.absolute-position.x + 80px, y: field.absolute-position.y + field.height - 22px };
     out property <Point> heading-origin: catalog-head.absolute-position;
+    out property <Point> safe-area-origin: safe-probe.absolute-position;
+    out property <length> safe-area-width: safe-probe.width;
+    out property <length> safe-area-height: safe-probe.height;
     out property <Point> refresh-origin: refresh-pane.absolute-position;
     out property <Point> group-origin: group.absolute-position;
     in-out property <int> refresh-count;
@@ -92,8 +90,13 @@ export component TempoCatalogWindow inherits Window {
     public function open-combo() { selector.open(); }
     public function refresh-language-is-chinese() -> bool { return TempoRefreshText.for-language("zh").pull == "下拉刷新"; }
 
+    safe-area := TempoSafeArea {
+        insets: root.content-insets;
+        safe-probe := Rectangle { width: safe-area.content-width; height: safe-area.content-height; }
+    }
+
     shell := TempoNavigationShell {
-        insets: root.insets;
+        insets: root.content-insets;
         selected <=> root.tab;
         show-bottom-bar: !(root.tab == 1 && root.detail >= 0);
         destinations: [
@@ -152,7 +155,7 @@ export component TempoCatalogWindow inherits Window {
                     TempoTextField { label: "Input with validation"; error: "A name is required."; }
                     selector := TempoComboBox {
                         sheet-width: root.width; sheet-height: root.height;
-                        sheet-origin: root.absolute-position; bottom-inset: root.insets.bottom;
+                        sheet-origin: root.absolute-position; bottom-inset: root.content-insets.bottom;
                         label: "Quality"; placeholder: "Choose a format"; selected <=> root.selected-choice;
                         items: [{label: "Original", enabled: true}, {label: "FLAC (unavailable)", enabled: false}, {label: "MP3", enabled: true}];
                     }
@@ -530,7 +533,7 @@ export component TempoCatalogWindow inherits Window {
                     TempoDatePicker {
                         horizontal-stretch: 1;
                         sheet-width: root.width; sheet-height: root.height;
-                        sheet-origin: root.absolute-position; bottom-inset: root.insets.bottom;
+                        sheet-origin: root.absolute-position; bottom-inset: root.content-insets.bottom;
                         label: "Release date";
                         value-text: "2026-11-" + (self.selected-day < 10 ? "0" : "") + self.selected-day;
                         day-selected(d) => { toasts.show("DatePicker", "Picked Nov " + d, info, 1.5s); }
@@ -538,7 +541,7 @@ export component TempoCatalogWindow inherits Window {
                     TempoTimePicker {
                         horizontal-stretch: 1;
                         sheet-width: root.width; sheet-height: root.height;
-                        sheet-origin: root.absolute-position; bottom-inset: root.insets.bottom;
+                        sheet-origin: root.absolute-position; bottom-inset: root.content-insets.bottom;
                         label: "Scheduled sync";
                         hour: 22; minute: 30;
                         time-changed(h, m) => { toasts.show("TimePicker", "Set " + h + ":" + m, info, 1.5s); }
@@ -774,8 +777,8 @@ export component TempoCatalogWindow inherits Window {
         exit-time: 180ms;
     }
     if root.tab == 0 : TempoFloatingActionButton {
-        x: parent.width - self.width - 20px - root.insets.right;
-        y: parent.height - self.height - 20px - root.insets.bottom - (shell.compact ? 58px : 0px);
+        x: parent.width - self.width - 20px - root.content-insets.right;
+        y: parent.height - self.height - 20px - root.content-insets.bottom - (shell.compact ? 58px : 0px);
         label: "Add sample"; activated => { root.show-dialog(); }
     }
     modal := TempoDialog {
@@ -803,7 +806,7 @@ export component TempoCatalogWindow inherits Window {
         height: root.height;
         title: "Artwork Lightbox Preview";
     }
-    toasts := TempoToastHost { bottom-inset: root.insets.bottom; left-inset: root.insets.left; right-inset: root.insets.right; }
+    toasts := TempoToastHost { bottom-inset: root.content-insets.bottom; left-inset: root.content-insets.left; right-inset: root.content-insets.right; }
     refresh-finish := Timer {
         interval: 250ms; running: false;
         triggered => {
@@ -812,4 +815,32 @@ export component TempoCatalogWindow inherits Window {
         }
     }
     changed tab => { if root.tab == 1 { layout-tab.focus(); } }
+}
+
+// Fixed geometry for exercising a real popup button with mobile motion policy.
+export component TempoDialogSmokeWindow inherits TempoWindow {
+    width: 420px;
+    height: 640px;
+    in-out property <int> confirmations;
+    out property <bool> presented: dialog.presented;
+    out property <float> motion-progress: dialog.motion-progress;
+    out property <float> route-progress: routes.progress;
+    private property <int> route;
+    public function switch-route() { root.route += 1; }
+    routes := TempoRouteMotion {
+        route-key: root.route;
+        transition: fade-through;
+        Rectangle { width: 64px; height: 64px; background: TempoTheme.primary; }
+    }
+    public function show-dialog() { dialog.show(); }
+    init => { TempoMotionSettings.lightweight = true; }
+    dialog := TempoDialog {
+        width: root.width; height: root.height;
+        title: "Sign out?";
+        panel-width: 320px;
+        bottom-sheet: true;
+        confirm-label: "Sign out";
+        cancel-label: "Cancel";
+        confirmed => { root.confirmations += 1; }
+    }
 }

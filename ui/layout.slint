@@ -1,49 +1,83 @@
 import { ScrollView } from "std-widgets.slint";
 import { TempoMotionSettings } from "motion.slint";
 import { TempoTheme, TempoTokens } from "theme.slint";
-import { TempoIconButton } from "controls.slint";
+import { TempoIconButton, TempoIconButtonVariant } from "controls.slint";
 import { TempoIcons } from "icons.slint";
 import { TempoNav, TempoDestination } from "navigation.slint";
 
 export struct TempoInsets { left: length, top: length, right: length, bottom: length }
 
-export component TempoNavigationContent inherits Rectangle {
-    in property <TempoInsets> insets;
+// Bridge the platform's live window insets to TempoUI's layout components.
+export component TempoWindow inherits Window {
+    in property <TempoInsets> extra-insets;
+    out property <TempoInsets> content-insets: {
+        left: root.safe-area-insets.left + max(0px, root.extra-insets.left),
+        top: root.safe-area-insets.top + max(0px, root.extra-insets.top),
+        right: root.safe-area-insets.right + max(0px, root.extra-insets.right),
+        bottom: root.safe-area-insets.bottom + max(0px, root.extra-insets.bottom),
+    };
     background: TempoTheme.background;
+}
+
+export component TempoSafeArea inherits Rectangle {
+    in property <TempoInsets> insets;
+    out property <length> content-width: max(0px, root.width - root.insets.left - root.insets.right);
+    out property <length> content-height: max(0px, root.height - root.insets.top - root.insets.bottom);
     Rectangle {
         x: root.insets.left; y: root.insets.top;
-        width: max(0px, root.width - root.insets.left - root.insets.right);
-        height: max(0px, root.height - root.insets.top - root.insets.bottom);
+        width: root.content-width;
+        height: root.content-height;
         @children
     }
+}
+
+export component TempoNavigationContent inherits TempoSafeArea {
+    background: TempoTheme.background;
+}
+
+// Back is delivered through Slint's key pipeline on Android. Put the scope
+// around page content so focused descendants can give popups first refusal.
+export component TempoBackHandler inherits FocusScope {
+    callback go-back() -> bool;
+    key-pressed(event) => {
+        if (event.text == Key.Back || event.text == Key.Escape) && root.go-back() {
+            return accept;
+        }
+        return reject;
+    }
+    @children
 }
 
 export component TempoAppBar inherits Rectangle {
     in property <string> title;
     in property <string> subtitle;
     in property <bool> show-back;
+    in property <bool> show-divider: false;
     in property <string> back-label: "Back";
+    in property <TempoIconButtonVariant> back-variant: ghost;
     callback back();
-    height: 58px;
-    background: TempoTheme.surface;
+    height: 68px;
+    background: transparent;
     accessible-role: banner;
     HorizontalLayout {
         padding-left: root.show-back ? 10px : TempoTokens.page-padding;
-        padding-right: TempoTokens.gap8;
+        padding-right: TempoTokens.gap10;
+        padding-top: 8px;
+        padding-bottom: 6px;
         spacing: TempoTokens.gap8;
         cross-axis-alignment: center;
         if root.show-back : TempoIconButton {
-            icon: TempoIcons.chevron-left; variant: outline; label: root.back-label;
+            icon: TempoIcons.chevron-left; variant: root.back-variant; label: root.back-label;
             activated => { root.back(); }
         }
         VerticalLayout {
             horizontal-stretch: 1; spacing: 2px;
-            Text { text: root.title; color: TempoTheme.text-primary; font-size: 16px; font-weight: 700; overflow: elide; }
-            if root.subtitle != "" : Text { text: root.subtitle; color: TempoTheme.text-secondary; font-size: 12px; overflow: elide; }
+            Text { text: root.title; color: TempoTheme.text-primary; font-size: (19px) * TempoTokens.text-scale(1rem); font-weight: 800; overflow: elide; }
+            if root.subtitle != "" : Text { text: root.subtitle; color: TempoTheme.text-secondary; font-size: (12px) * TempoTokens.text-scale(1rem); overflow: elide; }
         }
         @children
     }
-    Rectangle { y: parent.height - 1px; height: 1px; background: TempoTheme.border; }
+    if root.show-divider : Rectangle { y: parent.height - 1px; height: 1px; background: TempoTheme.border; }
 }
 
 export component TempoPageHead inherits HorizontalLayout {
@@ -51,17 +85,18 @@ export component TempoPageHead inherits HorizontalLayout {
     in property <string> subtitle;
     in property <bool> show-navigation;
     in property <bool> close-instead;
+    in property <TempoIconButtonVariant> back-variant: ghost;
     callback navigate();
     spacing: TempoTokens.gap8; cross-axis-alignment: center;
     if root.show-navigation : TempoIconButton {
         icon: root.close-instead ? TempoIcons.close : TempoIcons.chevron-left;
-        variant: outline; label: root.close-instead ? "Close" : "Back";
+        variant: root.back-variant; label: root.close-instead ? "Close" : "Back";
         activated => { root.navigate(); }
     }
     VerticalLayout {
         horizontal-stretch: 1; spacing: TempoTokens.gap4;
-        Text { text: root.title; color: TempoTheme.text-primary; font-size: 22px; font-weight: 800; overflow: elide; }
-        if root.subtitle != "" : Text { text: root.subtitle; color: TempoTheme.text-secondary; font-size: 12px; font-weight: 500; overflow: elide; }
+        Text { text: root.title; color: TempoTheme.text-primary; font-size: (22px) * TempoTokens.text-scale(1rem); font-weight: 800; overflow: elide; }
+        if root.subtitle != "" : Text { text: root.subtitle; color: TempoTheme.text-secondary; font-size: (12px) * TempoTokens.text-scale(1rem); font-weight: 500; overflow: elide; }
     }
     @children
 }
@@ -105,7 +140,7 @@ export component TempoNavigationShell inherits Rectangle {
     animate rail-width {
         enabled: !TempoMotionSettings.reduced;
         duration: TempoTokens.motion-medium;
-        easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
+        easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
     }
     callback selected-index(int);
     callback footer-selected(int);
@@ -259,13 +294,14 @@ export component TempoSplitPane inherits Rectangle {
         width: root.handle-width;
         height: parent.height;
         background: handle-touch.pressed || handle-touch.has-hover ? TempoTheme.primary-soft : transparent;
-        animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+        animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
         Rectangle {
             x: (parent.width - self.width) / 2;
             y: 0px;
             width: 1px;
             height: parent.height;
             background: handle-touch.pressed || handle-touch.has-hover ? TempoTheme.primary : TempoTheme.border;
+            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
         }
         Rectangle {
             x: (parent.width - self.width) / 2;
@@ -274,6 +310,7 @@ export component TempoSplitPane inherits Rectangle {
             height: 28px;
             border-radius: TempoTokens.radius-full;
             background: handle-touch.pressed || handle-touch.has-hover ? TempoTheme.primary : TempoTheme.border-strong;
+            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
         }
         handle-touch := TouchArea {
             mouse-cursor: col-resize;

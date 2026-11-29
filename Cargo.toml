@@ -25,10 +25,14 @@ publish = false
 
 [features]
 default = []
-cjk-font-fallback = ["dep:slint"]
+cjk-font-fallback = ["dep:slint", "dep:libloading", "dep:roxmltree"]
 
 [dependencies]
 slint = { workspace = true, optional = true, features = ["std", "unstable-fontique-012", "compat-1-2"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+libloading = { version = "0.8", optional = true }
+roxmltree = { version = "0.21", optional = true }
 
 [profile.dev]
 debug = 0

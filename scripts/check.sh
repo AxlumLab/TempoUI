@@ -20,4 +20,5 @@ for renderer in "${renderers[@]}"; do
     "$showcase" --layout --wide --smoke
     "$showcase" --motion-smoke
     "$showcase" --motion-smoke --compact --dark
+    "$showcase" --lightweight-smoke
 done

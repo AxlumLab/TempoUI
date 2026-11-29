@@ -18,8 +18,10 @@ export component TempoComboBox inherits VerticalLayout {
     in property <Point> sheet-origin;
     in property <length> bottom-inset;
     callback selected-index(int);
-    out property <bool> opened: popup.is-open;
+    out property <bool> opened: root.open-state || open-kickoff.running;
     private property <int> highlighted: -1;
+    private property <bool> open-state: false;
+    private property <bool> popup-open: popup.is-open;
     in property <bool> use-bottom-sheet: false;
     out property <bool> is-bottom-sheet: root.use-bottom-sheet && root.sheet-width > 0px && root.sheet-height > 0px;
     private property <length> popup-gap: TempoTokens.gap4;
@@ -38,52 +40,102 @@ export component TempoComboBox inherits VerticalLayout {
     spacing: TempoTokens.gap6;
     public function open() {
         if root.enabled && root.items.length > 0 {
+            close-timer.running = false;
             root.highlighted = root.valid ? root.selected : 0;
-            popup.show();
+            if !popup.is-open {
+                popup.show();
+                if TempoMotionSettings.reduced {
+                    root.open-state = true;
+                } else {
+                    open-kickoff.running = true;
+                }
+            } else {
+                root.open-state = true;
+            }
         }
     }
-    public function close() { popup.close(); }
+    public function close() {
+        open-kickoff.running = false;
+        if root.is-bottom-sheet && root.open-state {
+            root.open-state = false;
+            if !entry-motion.present { close-timer.running = true; }
+        } else {
+            root.open-state = false;
+            if popup.is-open { popup.close(); }
+        }
+    }
     function move(delta: int) {
         if root.items.length > 0 { root.highlighted = clamp(root.highlighted + delta, 0, root.items.length - 1); }
     }
     function choose(index: int) {
         if index >= 0 && index < root.items.length && root.items[index].enabled {
             root.selected = index;
-            popup.close();
+            root.close();
             root.selected-index(index);
+        }
+    }
+    changed popup-open => {
+        if !root.popup-open {
+            open-kickoff.running = false;
+            root.open-state = false;
         }
     }
 
     if root.label != "" : Text {
-        text: root.label; color: TempoTheme.text-secondary; font-size: 12px; font-weight: 600;
+        text: root.label; color: TempoTheme.text-secondary; font-size: (12px) * TempoTokens.text-scale(1rem); font-weight: 600;
     }
     trigger := TempoAction {
         label: root.label != "" ? root.label : root.placeholder;
         enabled: root.enabled;
         accessible-role: combobox;
         accessible-expandable: true;
-        accessible-expanded: popup.is-open;
+        accessible-expanded: root.opened;
         accessible-action-expand => { root.open(); }
         accessible-value: root.valid ? root.items[root.selected].label : "";
         height: TempoTokens.input-height;
         background: self.pressed ? TempoTheme.surface-pressed : self.hovered ? TempoTheme.surface-alt : TempoTheme.surface;
         border-radius: TempoTokens.radius-md;
         border-width: 1px;
-        border-color: popup.is-open ? TempoTheme.primary : self.hovered ? TempoTheme.border-strong : TempoTheme.border;
-        animate background, border-color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
-        activated => { if popup.is-open { root.close(); } else { root.open(); } }
+        border-color: root.opened ? TempoTheme.primary : self.hovered ? TempoTheme.border-strong : TempoTheme.border;
+        animate background, border-color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
+        activated => { if root.opened { root.close(); } else { root.open(); } }
         HorizontalLayout {
             padding-left: 12px; padding-right: 12px; spacing: 8px;
             cross-axis-alignment: center;
             Text {
                 text: root.valid ? root.items[root.selected].label : root.placeholder;
-                horizontal-stretch: 1; font-size: 14px; overflow: elide;
+                horizontal-stretch: 1; font-size: (14px) * TempoTokens.text-scale(1rem); overflow: elide;
                 color: !root.enabled ? TempoTheme.text-disabled : root.valid ? TempoTheme.text-primary : TempoTheme.text-tertiary;
             }
-            TempoIcon { source: popup.is-open ? TempoIcons.chevron-up : TempoIcons.chevron-down; width: 18px; height: 18px; }
+            TempoIcon {
+                source: TempoIcons.chevron-down;
+                width: 18px; height: 18px;
+                tint: root.opened ? TempoTheme.primary : TempoTheme.text-secondary;
+                transform-rotation: root.opened ? 180deg : 0deg;
+                animate transform-rotation {
+                    enabled: !TempoMotionSettings.reduced;
+                    duration: TempoTokens.normal;
+                    easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
+                }
+            }
+        }
+        entry-motion := TempoPresence {
+            active: root.open-state;
+            enter-time: root.is-bottom-sheet ? 220ms : TempoTokens.motion-short;
+            exit-time: root.is-bottom-sheet ? 160ms : 110ms;
+            exited => { if !root.open-state { close-timer.running = true; } }
+            open-kickoff := Timer {
+                interval: 16ms;
+                running: false;
+                triggered => { self.running = false; if popup.is-open { root.open-state = true; } }
+            }
+            close-timer := Timer {
+                interval: 1ms;
+                running: false;
+                triggered => { self.running = false; if !root.open-state && popup.is-open { popup.close(); } }
+            }
         }
     }
-    entry-motion := TempoPresence { active: popup.is-open; enter-time: root.is-bottom-sheet ? 240ms : TempoTokens.motion-short; }
     popup := PopupWindow {
         x: root.is-bottom-sheet ? root.sheet-origin.x - root.absolute-position.x : 0px;
         y: root.is-bottom-sheet ? root.sheet-origin.y - root.absolute-position.y
@@ -106,6 +158,7 @@ export component TempoComboBox inherits VerticalLayout {
             }
             TempoSurface {
                 elevated: true;
+                cache-rendering-hint: entry-motion.progress < 0.999;
                 width: parent.width;
                 height: root.panel-height;
                 x: 0px;
@@ -138,7 +191,7 @@ export component TempoComboBox inherits VerticalLayout {
                                 : self.highlighted ? TempoTheme.surface-alt
                                 : self.pressed && item.enabled ? TempoTheme.surface-pressed
                                 : self.hovered && item.enabled ? TempoTheme.surface-alt : transparent;
-                            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+                            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
                             activated => { root.choose(i); }
                             // Left accent pill on selected item
                             if i == root.selected : Rectangle {
@@ -151,7 +204,7 @@ export component TempoComboBox inherits VerticalLayout {
                             }
                             Text {
                                 x: 14px; width: parent.width - 26px; height: parent.height;
-                                vertical-alignment: center; overflow: elide; text: item.label; font-size: 13px;
+                                vertical-alignment: center; overflow: elide; text: item.label; font-size: (13px) * TempoTokens.text-scale(1rem);
                                 font-weight: i == root.selected ? 600 : 400;
                                 color: !item.enabled ? TempoTheme.text-disabled : i == root.selected ? TempoTheme.primary : TempoTheme.text-primary;
                             }
@@ -175,9 +228,16 @@ export component TempoDialog inherits Rectangle {
     in property <length> panel-width: 520px;
     in property <bool> bottom-sheet;
     in property <length> bottom-inset;
+    in property <length> sheet-width;
+    in property <length> sheet-height;
+    in property <Point> sheet-origin;
     in property <[TempoDialogAction]> actions;
+    private property <bool> has-sheet-bounds: root.sheet-width > 0px && root.sheet-height > 0px;
+    private property <length> overlay-width: root.has-sheet-bounds ? root.sheet-width : root.width;
+    private property <length> overlay-height: root.has-sheet-bounds ? root.sheet-height : root.height;
     private property <bool> has-actions: root.actions.length > 0 || root.confirm-label != "" || root.cancel-label != "";
-    out property <bool> opened: false;
+    private property <bool> open-state: false;
+    out property <bool> opened: root.open-state || open-kickoff.running;
     out property <bool> presented: modal.is-open;
     out property <float> motion-progress: presence.progress;
     callback action-selected(int);
@@ -185,30 +245,63 @@ export component TempoDialog inherits Rectangle {
     callback cancelled();
     callback dismissed();
     public function show() {
-        if !modal.is-open { modal.show(); }
-        root.opened = true;
+        close-timer.running = false;
+        if !modal.is-open {
+            modal.show();
+            if TempoMotionSettings.reduced {
+                root.open-state = true;
+            } else {
+                open-kickoff.running = true;
+            }
+        } else {
+            root.open-state = true;
+        }
     }
     public function close() {
-        if root.opened {
-            root.opened = false;
-            if !presence.present { modal.close(); }
+        open-kickoff.running = false;
+        if root.open-state {
+            root.open-state = false;
+            if !presence.present { close-timer.running = true; }
+        } else if modal.is-open {
+            close-timer.running = true;
+        }
+    }
+    open-kickoff := Timer {
+        interval: 16ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if modal.is-open { root.open-state = true; }
         }
     }
     changed presented => {
         if !root.presented {
-            root.opened = false;
+            open-kickoff.running = false;
+            root.open-state = false;
             root.dismissed();
         }
     }
     presence := TempoPresence {
-        active: root.opened;
-        enter-time: root.bottom-sheet ? 240ms : 200ms;
-        exit-time: root.bottom-sheet ? 170ms : 130ms;
-        exited => { if !root.opened { modal.close(); } }
+        active: root.open-state;
+        enter-time: root.bottom-sheet ? 230ms : TempoTokens.motion-medium;
+        exit-time: root.bottom-sheet ? 160ms : TempoTokens.motion-short;
+        exited => { if !root.open-state { close-timer.running = true; } }
     }
 
+    // Tear down outside the child button's activation callback.
+    close-timer := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if !root.open-state && modal.is-open { modal.close(); }
+        }
+    }
     modal := PopupWindow {
-        x: 0px; y: 0px; width: root.width; height: root.height;
+        x: root.has-sheet-bounds ? root.sheet-origin.x - root.absolute-position.x : 0px;
+        y: root.has-sheet-bounds ? root.sheet-origin.y - root.absolute-position.y : 0px;
+        width: root.overlay-width;
+        height: root.overlay-height;
         close-policy: no-auto-close;
         forward-focus: keys;
         keys := FocusScope {
@@ -221,20 +314,26 @@ export component TempoDialog inherits Rectangle {
             Rectangle { background: #0007.with-alpha(0.47 * presence.progress); }
             TouchArea { clicked => { if root.dismiss-on-backdrop { root.close(); } } }
             TempoSurface {
-                elevated: true;
+                elevated: !TempoMotionSettings.lightweight;
+                cache-rendering-hint: presence.progress < 0.999;
                 opacity: root.bottom-sheet ? 1 : presence.progress;
-                width: min(root.panel-width, max(0px, root.width - 32px));
-                x: (root.width - self.width) / 2;
-                height: min(root.height - 32px, panel.preferred-height);
+                width: root.bottom-sheet
+                    ? min(root.panel-width, root.overlay-width)
+                    : min(root.panel-width, max(0px, root.overlay-width - 32px));
+                x: (root.overlay-width - self.width) / 2;
+                height: root.bottom-sheet
+                    ? min(max(0px, root.overlay-height - 32px), panel.preferred-height + root.bottom-inset)
+                    : min(max(0px, root.overlay-height - 32px), panel.preferred-height);
                 y: root.bottom-sheet
-                    ? root.height - (self.height + 12px + root.bottom-inset) * presence.progress
-                    : (root.height - self.height) / 2 + 12px * (1.0 - presence.progress);
+                    ? root.overlay-height - self.height + (1.0 - presence.progress) * (TempoMotionSettings.lightweight ? min(self.height, 160px) : self.height)
+                    : (root.overlay-height - self.height) / 2 + 12px * (1.0 - presence.progress);
                 border-radius: root.bottom-sheet ? TempoTokens.radius-xl : TempoTokens.radius-lg;
                 clip: true;
                 accessible-role: groupbox; accessible-label: root.title;
                 // Intercept backdrop presses below the panel without blocking its controls.
                 TouchArea {}
                 panel := VerticalLayout {
+                    padding-bottom: root.bottom-sheet ? root.bottom-inset : 0px;
                     if root.bottom-sheet : HorizontalLayout {
                         alignment: center;
                         padding-top: 8px;
@@ -267,14 +366,14 @@ export component TempoDialog inherits Rectangle {
                             Text {
                                 text: root.title;
                                 color: TempoTheme.text-primary;
-                                font-size: 16px;
+                                font-size: (16px) * TempoTokens.text-scale(1rem);
                                 font-weight: 700;
                                 wrap: word-wrap;
                             }
                             if root.subtitle != "" : Text {
                                 text: root.subtitle;
                                 color: TempoTheme.text-secondary;
-                                font-size: TempoTokens.text-sm;
+                                font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
                                 wrap: word-wrap;
                             }
                         }
@@ -289,7 +388,7 @@ export component TempoDialog inherits Rectangle {
                     }
                     ScrollView {
                         vertical-stretch: 1;
-                        preferred-height: min(260px, inner.preferred-height);
+                        preferred-height: min(max(260px, root.overlay-height * 0.58), inner.preferred-height);
                         content-width: self.visible-width;
                         content-height: inner.preferred-height;
                         inner := VerticalLayout {
@@ -327,10 +426,52 @@ export component TempoDialog inherits Rectangle {
     }
 }
 
-export component TempoSheet inherits TempoDialog {
-    bottom-sheet: true;
-    confirm-label: "";
-    cancel-label: "";
+export component TempoSheet inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <image> icon;
+    in property <string> confirm-label: "";
+    in property <string> cancel-label: "";
+    in property <bool> destructive;
+    in property <bool> dismiss-on-backdrop: true;
+    in property <length> panel-width: 520px;
+    in property <length> bottom-inset;
+    in property <length> sheet-width;
+    in property <length> sheet-height;
+    in property <Point> sheet-origin;
+    in property <[TempoDialogAction]> actions;
+    out property <bool> opened: dialog.opened;
+    out property <bool> presented: dialog.presented;
+    out property <float> motion-progress: dialog.motion-progress;
+    callback action-selected(int);
+    callback confirmed();
+    callback cancelled();
+    callback dismissed();
+    public function show() { dialog.show(); }
+    public function close() { dialog.close(); }
+    dialog := TempoDialog {
+        width: root.width;
+        height: root.height;
+        title: root.title;
+        subtitle: root.subtitle;
+        icon: root.icon;
+        confirm-label: root.confirm-label;
+        cancel-label: root.cancel-label;
+        destructive: root.destructive;
+        dismiss-on-backdrop: root.dismiss-on-backdrop;
+        panel-width: root.panel-width;
+        bottom-sheet: true;
+        bottom-inset: root.bottom-inset;
+        sheet-width: root.sheet-width;
+        sheet-height: root.sheet-height;
+        sheet-origin: root.sheet-origin;
+        actions: root.actions;
+        action-selected(i) => { root.action-selected(i); }
+        confirmed => { root.confirmed(); }
+        cancelled => { root.cancelled(); }
+        dismissed => { root.dismissed(); }
+        @children
+    }
 }
 
 export enum TempoToastType { info, success, warning, error }
@@ -363,15 +504,20 @@ export component TempoToastHost inherits Rectangle {
         root.showing = false;
     }
     expiry := Timer { running: false; interval: 2s; triggered => { root.dismiss(); } }
-    presence := TempoPresence { active: root.showing; }
-    private property <bool> desktop-growl: root.width >= TempoTokens.rail-breakpoint;
+    presence := TempoPresence {
+        active: root.showing;
+        enter-time: TempoTokens.normal;
+        exit-time: TempoTokens.fast;
+    }
+    private property <bool> desktop-growl: !TempoMotionSettings.mobile && root.width >= TempoTokens.rail-breakpoint;
     // Desktop: top-right notification card
     if presence.present && root.desktop-growl : TempoSurface {
         elevated: true;
         clip: true;
+        cache-rendering-hint: presence.progress < 0.999;
         width: min(360px, max(240px, root.width - 32px - root.left-inset - root.right-inset));
         height: max(46px, desktop-body.preferred-height);
-        x: root.width - root.right-inset - self.width - 16px + (1.0 - presence.progress) * 16px;
+        x: root.width - root.right-inset - self.width - 16px + (1.0 - presence.progress) * 18px;
         y: 16px;
         border-radius: TempoTokens.radius-md;
         opacity: presence.progress;
@@ -403,14 +549,14 @@ export component TempoToastHost inherits Rectangle {
                 if root.headline != "" : Text {
                     text: root.headline;
                     color: TempoTheme.text-primary;
-                    font-size: 13px;
+                    font-size: (13px) * TempoTokens.text-scale(1rem);
                     font-weight: 700;
                     overflow: elide;
                 }
                 if root.message != "" : Text {
                     text: root.message;
                     color: root.headline != "" ? TempoTheme.text-secondary : TempoTheme.text-primary;
-                    font-size: TempoTokens.text-sm;
+                    font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
                     font-weight: root.headline != "" ? 400 : 600;
                     wrap: word-wrap;
                 }
@@ -423,12 +569,13 @@ export component TempoToastHost inherits Rectangle {
     }
     // Mobile / compact: concise bottom-centered bar with restrained radius
     if presence.present && !root.desktop-growl : TempoSurface {
-        elevated: true;
+        elevated: !TempoMotionSettings.lightweight;
         clip: true;
+        cache-rendering-hint: presence.progress < 0.999;
         width: max(0px, min(420px, mobile-body.preferred-width, root.width - 28px - root.left-inset - root.right-inset));
         height: 42px;
         x: root.left-inset + (parent.width - self.width - root.left-inset - root.right-inset) / 2;
-        y: root.height - root.bottom-inset - self.height - 76px + (1.0 - presence.progress) * 16px;
+        y: root.height - root.bottom-inset - self.height - 76px + (1.0 - presence.progress) * 22px;
         border-radius: TempoTokens.radius-md;
         opacity: presence.progress;
         accessible-role: region; accessible-live-region: polite;
@@ -451,7 +598,7 @@ export component TempoToastHost inherits Rectangle {
                 horizontal-stretch: 1;
                 text: root.headline != "" ? root.headline + " · " + root.message : root.message;
                 color: TempoTheme.text-primary;
-                font-size: TempoTokens.text-sm;
+                font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
                 font-weight: 600;
                 overflow: elide;
             }
@@ -470,30 +617,61 @@ export component TempoDrawer inherits Rectangle {
     in property <length> drawer-width: 340px;
     in property <bool> from-left: false;
     in property <bool> dismiss-on-backdrop: true;
-    out property <bool> opened: false;
+    private property <bool> open-state: false;
+    out property <bool> opened: root.open-state || open-kickoff.running;
     out property <bool> presented: modal.is-open;
     callback dismissed();
     public function show() {
-        if !modal.is-open { modal.show(); }
-        root.opened = true;
+        close-timer.running = false;
+        if !modal.is-open {
+            modal.show();
+            if TempoMotionSettings.reduced {
+                root.open-state = true;
+            } else {
+                open-kickoff.running = true;
+            }
+        } else {
+            root.open-state = true;
+        }
     }
     public function close() {
-        if root.opened {
-            root.opened = false;
-            if !presence.present { modal.close(); }
+        open-kickoff.running = false;
+        if root.open-state {
+            root.open-state = false;
+            if !presence.present { close-timer.running = true; }
+        } else if modal.is-open {
+            close-timer.running = true;
+        }
+    }
+    open-kickoff := Timer {
+        interval: 16ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if modal.is-open { root.open-state = true; }
         }
     }
     changed presented => {
         if !root.presented {
-            root.opened = false;
+            open-kickoff.running = false;
+            root.open-state = false;
             root.dismissed();
         }
     }
     presence := TempoPresence {
-        active: root.opened;
+        active: root.open-state;
         enter-time: TempoTokens.motion-medium;
         exit-time: TempoTokens.motion-short;
-        exited => { if !root.opened { modal.close(); } }
+        exited => { if !root.open-state { close-timer.running = true; } }
+    }
+    // Tear down outside the child button's activation callback.
+    close-timer := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if !root.open-state && modal.is-open { modal.close(); }
+        }
     }
     modal := PopupWindow {
         x: 0px; y: 0px; width: root.width; height: root.height;
@@ -507,6 +685,7 @@ export component TempoDrawer inherits Rectangle {
             Rectangle { background: #0B0E14.with-alpha(0.45 * presence.progress); }
             TouchArea { clicked => { if root.dismiss-on-backdrop { root.close(); } } }
             Rectangle {
+                cache-rendering-hint: presence.progress < 0.999;
                 width: min(root.drawer-width, max(0px, root.width - 40px));
                 height: root.height;
                 x: root.from-left
@@ -535,14 +714,14 @@ export component TempoDrawer inherits Rectangle {
                             if root.title != "" : Text {
                                 text: root.title;
                                 color: TempoTheme.text-primary;
-                                font-size: 16px;
+                                font-size: (16px) * TempoTokens.text-scale(1rem);
                                 font-weight: 700;
                                 overflow: elide;
                             }
                             if root.subtitle != "" : Text {
                                 text: root.subtitle;
                                 color: TempoTheme.text-secondary;
-                                font-size: TempoTokens.text-sm;
+                                font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
                                 overflow: elide;
                             }
                         }
@@ -578,11 +757,50 @@ export component TempoPopover inherits Rectangle {
     in property <string> title;
     in property <string> subtitle;
     in property <length> popover-width: 260px;
-    out property <bool> opened: popup.is-open;
-    public function show() { popup.show(); }
-    public function close() { popup.close(); }
-    public function toggle() { if popup.is-open { popup.close(); } else { popup.show(); } }
-    presence := TempoPresence { active: popup.is-open; enter-time: TempoTokens.motion-short; }
+    out property <bool> opened: root.open-state || open-kickoff.running;
+    private property <bool> open-state: false;
+    private property <bool> popup-open: popup.is-open;
+    public function show() {
+        close-timer.running = false;
+        if !popup.is-open {
+            popup.show();
+            if TempoMotionSettings.reduced {
+                root.open-state = true;
+            } else {
+                open-kickoff.running = true;
+            }
+        } else {
+            root.open-state = true;
+        }
+    }
+    public function close() {
+        open-kickoff.running = false;
+        root.open-state = false;
+        if popup.is-open { popup.close(); }
+    }
+    public function toggle() { if root.opened { root.close(); } else { root.show(); } }
+    changed popup-open => {
+        if !root.popup-open {
+            open-kickoff.running = false;
+            root.open-state = false;
+        }
+    }
+    open-kickoff := Timer {
+        interval: 16ms;
+        running: false;
+        triggered => { self.running = false; if popup.is-open { root.open-state = true; } }
+    }
+    close-timer := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => { self.running = false; if !root.open-state && popup.is-open { popup.close(); } }
+    }
+    presence := TempoPresence {
+        active: root.open-state;
+        enter-time: TempoTokens.motion-short;
+        exit-time: 110ms;
+        exited => { if !root.open-state { close-timer.running = true; } }
+    }
     popup := PopupWindow {
         x: 0px;
         y: root.height + 6px;
@@ -591,6 +809,7 @@ export component TempoPopover inherits Rectangle {
         close-policy: close-on-click-outside;
         TempoSurface {
             elevated: true;
+            cache-rendering-hint: presence.progress < 0.999;
             width: parent.width;
             height: content.preferred-height;
             y: -6px * (1.0 - presence.progress);
@@ -602,13 +821,13 @@ export component TempoPopover inherits Rectangle {
                 if root.title != "" : Text {
                     text: root.title;
                     color: TempoTheme.text-primary;
-                    font-size: 13px;
+                    font-size: (13px) * TempoTokens.text-scale(1rem);
                     font-weight: 700;
                 }
                 if root.subtitle != "" : Text {
                     text: root.subtitle;
                     color: TempoTheme.text-secondary;
-                    font-size: TempoTokens.text-sm;
+                    font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
                     wrap: word-wrap;
                 }
                 @children
@@ -649,7 +868,27 @@ export component TempoDatePicker inherits VerticalLayout {
         : 0px;
     spacing: TempoTokens.gap6;
     if root.label != "" : Text {
-        text: root.label; color: TempoTheme.text-secondary; font-size: TempoTokens.text-sm; font-weight: 600;
+        text: root.label; color: TempoTheme.text-secondary; font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem); font-weight: 600;
+    }
+    private property <bool> open-state: false;
+    private property <bool> popup-open: popup.is-open;
+    private property <bool> is-open: root.open-state || open-kickoff.running;
+    function open-popup() {
+        close-timer.running = false;
+        if !popup.is-open {
+            popup.show();
+            if TempoMotionSettings.reduced { root.open-state = true; } else { open-kickoff.running = true; }
+        } else {
+            root.open-state = true;
+        }
+    }
+    function close-popup() {
+        open-kickoff.running = false;
+        root.open-state = false;
+        if popup.is-open { popup.close(); }
+    }
+    changed popup-open => {
+        if !root.popup-open { open-kickoff.running = false; root.open-state = false; }
     }
     trigger := TempoAction {
         label: root.label != "" ? root.label : "Select date";
@@ -657,26 +896,45 @@ export component TempoDatePicker inherits VerticalLayout {
         height: TempoTokens.input-height;
         border-radius: TempoTokens.radius-sm;
         border-width: TempoTokens.border-width;
-        border-color: popup.is-open ? TempoTheme.primary : self.hovered ? TempoTheme.border-strong : TempoTheme.border;
+        border-color: root.is-open ? TempoTheme.primary : self.hovered ? TempoTheme.border-strong : TempoTheme.border;
         background: self.pressed ? TempoTheme.surface-pressed : self.hovered ? TempoTheme.surface-alt : TempoTheme.surface;
-        animate background, border-color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
-        activated => { if popup.is-open { popup.close(); } else { popup.show(); } }
+        animate background, border-color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
+        activated => { if root.is-open { root.close-popup(); } else { root.open-popup(); } }
         HorizontalLayout {
             padding-left: 12px; padding-right: 12px;
             spacing: TempoTokens.gap8;
             cross-axis-alignment: center;
-            TempoIcon { source: TempoIcons.calendar; tint: popup.is-open ? TempoTheme.primary : TempoTheme.text-secondary; width: 18px; height: 18px; }
+            TempoIcon { source: TempoIcons.calendar; tint: root.is-open ? TempoTheme.primary : TempoTheme.text-secondary; width: 18px; height: 18px; }
             Text {
                 horizontal-stretch: 1;
                 text: root.value-text;
                 color: root.enabled ? TempoTheme.text-primary : TempoTheme.text-disabled;
-                font-size: TempoTokens.text-md;
+                font-size: (TempoTokens.text-md) * TempoTokens.text-scale(1rem);
                 overflow: elide;
             }
-            TempoIcon { source: popup.is-open ? TempoIcons.chevron-up : TempoIcons.chevron-down; width: 16px; height: 16px; }
+            TempoIcon {
+                source: TempoIcons.chevron-down;
+                width: 16px; height: 16px;
+                tint: root.is-open ? TempoTheme.primary : TempoTheme.text-secondary;
+                transform-rotation: root.is-open ? 180deg : 0deg;
+                animate transform-rotation { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.normal; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+            }
+        }
+        motion := TempoPresence {
+            active: root.open-state;
+            enter-time: TempoTokens.motion-short;
+            exit-time: 110ms;
+            exited => { if !root.open-state { close-timer.running = true; } }
+            open-kickoff := Timer {
+                interval: 16ms; running: false;
+                triggered => { self.running = false; if popup.is-open { root.open-state = true; } }
+            }
+            close-timer := Timer {
+                interval: 1ms; running: false;
+                triggered => { self.running = false; if !root.open-state && popup.is-open { popup.close(); } }
+            }
         }
     }
-    motion := TempoPresence { active: popup.is-open; enter-time: TempoTokens.motion-short; }
     popup := PopupWindow {
         x: root.clamped-x;
         y: root.opens-above ? trigger.y - cal.preferred-height - 4px : trigger.y + trigger.height + 4px;
@@ -685,6 +943,7 @@ export component TempoDatePicker inherits VerticalLayout {
         close-policy: close-on-click-outside;
         cal := TempoCalendar {
             elevated: true;
+            cache-rendering-hint: motion.progress < 0.999;
             width: parent.width;
             y: (root.opens-above ? 6px : -6px) * (1.0 - motion.progress);
             opacity: motion.progress;
@@ -694,7 +953,7 @@ export component TempoDatePicker inherits VerticalLayout {
             today: root.today;
             selected-day <=> root.selected-day;
             day-selected(d) => {
-                popup.close();
+                root.close-popup();
                 root.day-selected(d);
             }
             prev-month => { root.prev-month(); }
@@ -729,7 +988,27 @@ export component TempoTimePicker inherits VerticalLayout {
         : 0px;
     spacing: TempoTokens.gap6;
     if root.label != "" : Text {
-        text: root.label; color: TempoTheme.text-secondary; font-size: TempoTokens.text-sm; font-weight: 600;
+        text: root.label; color: TempoTheme.text-secondary; font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem); font-weight: 600;
+    }
+    private property <bool> open-state: false;
+    private property <bool> popup-open: popup.is-open;
+    private property <bool> is-open: root.open-state || open-kickoff.running;
+    function open-popup() {
+        close-timer.running = false;
+        if !popup.is-open {
+            popup.show();
+            if TempoMotionSettings.reduced { root.open-state = true; } else { open-kickoff.running = true; }
+        } else {
+            root.open-state = true;
+        }
+    }
+    function close-popup() {
+        open-kickoff.running = false;
+        root.open-state = false;
+        if popup.is-open { popup.close(); }
+    }
+    changed popup-open => {
+        if !root.popup-open { open-kickoff.running = false; root.open-state = false; }
     }
     trigger := TempoAction {
         label: root.label != "" ? root.label : "Select time";
@@ -737,26 +1016,45 @@ export component TempoTimePicker inherits VerticalLayout {
         height: TempoTokens.input-height;
         border-radius: TempoTokens.radius-sm;
         border-width: TempoTokens.border-width;
-        border-color: popup.is-open ? TempoTheme.primary : self.hovered ? TempoTheme.border-strong : TempoTheme.border;
+        border-color: root.is-open ? TempoTheme.primary : self.hovered ? TempoTheme.border-strong : TempoTheme.border;
         background: self.pressed ? TempoTheme.surface-pressed : self.hovered ? TempoTheme.surface-alt : TempoTheme.surface;
-        animate background, border-color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
-        activated => { if popup.is-open { popup.close(); } else { popup.show(); } }
+        animate background, border-color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
+        activated => { if root.is-open { root.close-popup(); } else { root.open-popup(); } }
         HorizontalLayout {
             padding-left: 12px; padding-right: 12px;
             spacing: TempoTokens.gap8;
             cross-axis-alignment: center;
-            TempoIcon { source: TempoIcons.schedule; tint: popup.is-open ? TempoTheme.primary : TempoTheme.text-secondary; width: 18px; height: 18px; }
+            TempoIcon { source: TempoIcons.schedule; tint: root.is-open ? TempoTheme.primary : TempoTheme.text-secondary; width: 18px; height: 18px; }
             Text {
                 horizontal-stretch: 1;
                 text: root.formatted;
                 color: root.enabled ? TempoTheme.text-primary : TempoTheme.text-disabled;
-                font-size: TempoTokens.text-md;
+                font-size: (TempoTokens.text-md) * TempoTokens.text-scale(1rem);
                 font-weight: 600;
             }
-            TempoIcon { source: popup.is-open ? TempoIcons.chevron-up : TempoIcons.chevron-down; width: 16px; height: 16px; }
+            TempoIcon {
+                source: TempoIcons.chevron-down;
+                width: 16px; height: 16px;
+                tint: root.is-open ? TempoTheme.primary : TempoTheme.text-secondary;
+                transform-rotation: root.is-open ? 180deg : 0deg;
+                animate transform-rotation { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.normal; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+            }
+        }
+        motion := TempoPresence {
+            active: root.open-state;
+            enter-time: TempoTokens.motion-short;
+            exit-time: 110ms;
+            exited => { if !root.open-state { close-timer.running = true; } }
+            open-kickoff := Timer {
+                interval: 16ms; running: false;
+                triggered => { self.running = false; if popup.is-open { root.open-state = true; } }
+            }
+            close-timer := Timer {
+                interval: 1ms; running: false;
+                triggered => { self.running = false; if !root.open-state && popup.is-open { popup.close(); } }
+            }
         }
     }
-    motion := TempoPresence { active: popup.is-open; enter-time: TempoTokens.motion-short; }
     popup := PopupWindow {
         x: root.clamped-x;
         y: root.opens-above ? trigger.y - panel.preferred-height - 4px : trigger.y + trigger.height + 4px;
@@ -765,6 +1063,7 @@ export component TempoTimePicker inherits VerticalLayout {
         close-policy: close-on-click-outside;
         TempoSurface {
             elevated: true;
+            cache-rendering-hint: motion.progress < 0.999;
             width: parent.width;
             height: panel.preferred-height;
             y: (root.opens-above ? 6px : -6px) * (1.0 - motion.progress);
@@ -794,7 +1093,7 @@ export component TempoTimePicker inherits VerticalLayout {
                     TempoButton {
                         label: "Done";
                         compact: true;
-                        activated => { popup.close(); }
+                        activated => { root.close-popup(); }
                     }
                 }
             }
@@ -805,24 +1104,57 @@ export component TempoTimePicker inherits VerticalLayout {
 export component TempoImageViewer inherits Rectangle {
     in property <image> source;
     in property <string> title;
-    out property <bool> opened: false;
+    private property <bool> open-state: false;
+    out property <bool> opened: root.open-state || open-kickoff.running;
     private property <float> zoom: 1.0;
+    private property <float> animated-zoom: root.zoom;
+    animate animated-zoom {
+        enabled: !TempoMotionSettings.reduced;
+        duration: TempoTokens.normal;
+        easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
+    }
     public function show() {
         root.zoom = 1.0;
-        if !modal.is-open { modal.show(); }
-        root.opened = true;
-    }
-    public function close() {
-        if root.opened {
-            root.opened = false;
-            if !presence.present { modal.close(); }
+        close-timer.running = false;
+        if !modal.is-open {
+            modal.show();
+            if TempoMotionSettings.reduced {
+                root.open-state = true;
+            } else {
+                open-kickoff.running = true;
+            }
+        } else {
+            root.open-state = true;
         }
     }
+    public function close() {
+        open-kickoff.running = false;
+        if root.open-state {
+            root.open-state = false;
+            if !presence.present { close-timer.running = true; }
+        } else if modal.is-open {
+            close-timer.running = true;
+        }
+    }
+    open-kickoff := Timer {
+        interval: 16ms;
+        running: false;
+        triggered => { self.running = false; if modal.is-open { root.open-state = true; } }
+    }
     presence := TempoPresence {
-        active: root.opened;
+        active: root.open-state;
         enter-time: TempoTokens.motion-medium;
         exit-time: TempoTokens.motion-short;
-        exited => { if !root.opened { modal.close(); } }
+        exited => { if !root.open-state { close-timer.running = true; } }
+    }
+    // Tear down outside the child button's activation callback.
+    close-timer := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if !root.open-state && modal.is-open { modal.close(); }
+        }
     }
     modal := PopupWindow {
         x: 0px; y: 0px; width: root.width; height: root.height;
@@ -837,6 +1169,7 @@ export component TempoImageViewer inherits Rectangle {
             TouchArea { clicked => { root.close(); } }
             TempoSurface {
                 elevated: true;
+                cache-rendering-hint: presence.progress < 0.999;
                 opacity: presence.progress;
                 width: min(640px, max(240px, root.width - 48px));
                 height: min(480px, max(220px, root.height - 64px));
@@ -854,7 +1187,7 @@ export component TempoImageViewer inherits Rectangle {
                             horizontal-stretch: 1;
                             text: root.title != "" ? root.title : "Image preview";
                             color: TempoTheme.text-primary;
-                            font-size: 14px;
+                            font-size: (14px) * TempoTokens.text-scale(1rem);
                             font-weight: 700;
                             overflow: elide;
                         }
@@ -868,7 +1201,7 @@ export component TempoImageViewer inherits Rectangle {
                         Text {
                             text: round(root.zoom * 100) + "%";
                             color: TempoTheme.text-secondary;
-                            font-size: TempoTokens.text-sm;
+                            font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
                             font-weight: 600;
                             min-width: 40px;
                             horizontal-alignment: center;
@@ -896,8 +1229,8 @@ export component TempoImageViewer inherits Rectangle {
                         clip: true;
                         if root.source.width > 0 : Image {
                             source: root.source;
-                            width: parent.width * 0.8 * root.zoom;
-                            height: parent.height * 0.8 * root.zoom;
+                            width: parent.width * 0.8 * root.animated-zoom;
+                            height: parent.height * 0.8 * root.animated-zoom;
                             x: (parent.width - self.width) / 2;
                             y: (parent.height - self.height) / 2;
                             image-fit: contain;
@@ -905,8 +1238,8 @@ export component TempoImageViewer inherits Rectangle {
                         if root.source.width == 0 : TempoIcon {
                             source: TempoIcons.apps;
                             tint: TempoTheme.primary;
-                            width: 72px * root.zoom;
-                            height: 72px * root.zoom;
+                            width: 72px * root.animated-zoom;
+                            height: 72px * root.animated-zoom;
                         }
                     }
                 }

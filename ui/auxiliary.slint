@@ -12,9 +12,14 @@ export component TempoFloatingActionButton inherits TempoAction {
     border-radius: TempoTokens.radius-md;
     background: !root.enabled ? TempoTheme.border : root.pressed ? TempoTheme.primary-pressed
         : root.hovered ? TempoTheme.primary-hover : TempoTheme.primary;
-    drop-shadow-blur: root.hovered ? 6px : 4px;
-    drop-shadow-offset-y: 2px;
+    drop-shadow-blur: root.pressed ? 2px : root.hovered ? 8px : 4px;
+    drop-shadow-offset-y: root.pressed ? 1px : root.hovered ? 3px : 2px;
     drop-shadow-color: #0004;
+    animate background, drop-shadow-blur, drop-shadow-offset-y {
+        enabled: !TempoMotionSettings.reduced;
+        duration: TempoTokens.fast;
+        easing: ease-out;
+    }
     TempoIcon {
         source: root.icon; tint: root.enabled ? TempoTheme.text-inverse : TempoTheme.text-disabled;
         width: root.small ? TempoTokens.icon-md : TempoTokens.icon-lg; height: self.width;
@@ -41,6 +46,7 @@ component TempoGroupTabButton inherits TempoAction {
     preferred-width: max(42px, inner.preferred-width);
     border-radius: TempoTokens.radius-sm;
     background: !root.active && root.hovered ? TempoTheme.surface-pressed : transparent;
+    animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
     init => { if root.active { root.marker(root.x, root.width); } }
     changed active => { if root.active { root.marker(root.x, root.width); } }
     changed marker-x => { if root.active { root.marker(root.x, root.width); } }
@@ -50,7 +56,10 @@ component TempoGroupTabButton inherits TempoAction {
         padding-left: root.show-label ? 12px : 0px; padding-right: self.padding-left;
         spacing: TempoTokens.gap6;
         if root.item.icon.width > 0 : TempoIcon { source: root.item.icon; tint: root.ink; width: 18px; height: 18px; }
-        if root.show-label : Text { text: root.item.label; color: root.ink; font-size: 12px; font-weight: root.active ? 800 : 700; }
+        if root.show-label : Text {
+            text: root.item.label; color: root.ink; font-size: (12px) * TempoTokens.text-scale(1rem); font-weight: root.active ? 800 : 700;
+            animate color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
+        }
     }
     Tooltip { Text { text: root.item.tooltip != "" ? root.item.tooltip : root.item.label; } }
 }
@@ -65,6 +74,7 @@ export component TempoButtonGroupTabBar inherits Rectangle {
     callback selected-index(int);
     private property <length> target-x;
     private property <length> target-width;
+    private property <bool> measured: false;
     height: 46px;
     background: TempoTheme.surface-alt;
     border-width: 1px; border-color: TempoTheme.border; border-radius: TempoTokens.radius-sm;
@@ -82,14 +92,18 @@ export component TempoButtonGroupTabBar inherits Rectangle {
                 height: 36px;
                 border-radius: TempoTokens.radius-sm;
                 background: TempoTheme.primary;
-                animate x, width { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.motion-medium; easing: cubic-bezier(0.05, 0.7, 0.1, 1.0); }
+                animate x, width {
+                    enabled: root.measured && !TempoMotionSettings.reduced;
+                    duration: TempoTokens.normal;
+                    easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
+                }
             }
             tab-row := HorizontalLayout {
                 spacing: TempoTokens.gap4;
                 alignment: root.alignment;
                 for item[i] in root.items : TempoGroupTabButton {
                     item: item; active: i == root.selected; show-label: root.show-labels;
-                    marker(x, w) => { root.target-x = x; root.target-width = w; }
+                    marker(x, w) => { root.target-x = x; root.target-width = w; root.measured = true; }
                     activated => { root.selected = i; root.selected-index(i); }
                 }
             }
@@ -168,29 +182,44 @@ export component TempoRefresh inherits Rectangle {
         }
     }
     settle := Timer { interval: 550ms; running: false; triggered => { self.running = false; if root.ready { root.state = idle; } } }
-    header-motion := TempoPresence { active: root.state == refreshing || root.refresh-result; }
+    header-motion := TempoPresence {
+        active: root.state == refreshing || root.refresh-result;
+        enter-time: TempoTokens.normal;
+        exit-time: TempoTokens.fast;
+    }
     footer-motion := TempoPresence {
         active: root.state == loading || root.state == loaded || root.state == load-failed
             || (root.state == no-more && !root.no-more-dismissed);
+        enter-time: TempoTokens.normal;
+        exit-time: TempoTokens.fast;
     }
     VerticalLayout {
         Rectangle {
             height: root.pulling ? min(44px, root.pull-offset * 0.55) : 44px * header-motion.progress;
             clip: true;
-            visible: root.pulling || header-motion.present;
+            visible: self.height > 0.5px || root.pulling || header-motion.present;
+            animate height {
+                enabled: !root.pulling && !TempoMotionSettings.reduced;
+                duration: TempoTokens.normal;
+                easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
+            }
             HorizontalLayout {
                 y: parent.height - 44px; height: 44px;
-                opacity: root.pulling ? min(1.0, root.pull-offset / 35px) : header-motion.progress;
+                opacity: root.pulling ? clamp((root.pull-offset - 8px) / 16px, 0.0, 1.0) : header-motion.progress;
                 alignment: center; cross-axis-alignment: center; spacing: TempoTokens.gap8;
                 TempoIcon {
                     width: 20px; height: 20px;
                     source: root.state == refreshed ? TempoIcons.check : root.state == refresh-failed ? TempoIcons.error : TempoIcons.refresh;
                     tint: root.state == refreshed ? TempoTheme.success : root.state == refresh-failed ? TempoTheme.danger : TempoTheme.primary;
+                    transform-rotation: root.state == refreshing && !TempoMotionSettings.reduced
+                        ? 360deg * mod(animation-tick(), 850ms) / 850ms
+                        : root.pulling ? 180deg * clamp(root.pull-offset / max(1px, root.trigger-distance), 0.0, 1.0)
+                        : 0deg;
                 }
                 Text {
                     text: root.state == refreshing ? root.labels.refreshing : root.state == refreshed ? root.labels.refresh-success
                         : root.state == refresh-failed ? root.labels.refresh-failed : root.pull-offset >= root.trigger-distance ? root.labels.release : root.labels.pull;
-                    color: TempoTheme.text-secondary; font-size: 14px;
+                    color: TempoTheme.text-secondary; font-size: (14px) * TempoTokens.text-scale(1rem);
                 }
             }
         }
@@ -220,7 +249,7 @@ export component TempoRefresh inherits Rectangle {
                 alignment: center; cross-axis-alignment: center;
                 Text {
                     text: root.state == loading ? root.labels.loading : root.state == loaded ? root.labels.load-success : root.state == load-failed ? root.labels.load-failed : root.labels.no-more;
-                    color: root.state == load-failed ? TempoTheme.danger : root.state == loaded ? TempoTheme.success : TempoTheme.text-secondary; font-size: 14px;
+                    color: root.state == load-failed ? TempoTheme.danger : root.state == loaded ? TempoTheme.success : TempoTheme.text-secondary; font-size: (14px) * TempoTokens.text-scale(1rem);
                 }
             }
         }

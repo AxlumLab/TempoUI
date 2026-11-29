@@ -11,7 +11,7 @@
 - **克制圆角与柔和配色**：采用 `4px / 6px / 8px / 10px` 克制圆角与清晰 `1px` 描边；亮/暗两套主题均避免刺眼的纯白（`#FFFFFF`）与纯黑（`#000000`），通过画布、侧边栏、卡片与浮层四级表面色自然拉开空间层次。
 - **桌面与移动一体化适配**：`TempoNavigationShell` 自动在桌面展开侧边栏、窄 Rail（含贴底统一页面切换的 `footer-destinations`）与移动端底部导航栏之间切换；`TempoToastHost` 在桌面端以右上角通知卡片展示，在移动端以底部居中紧凑条展示；`TempoTransfer`、`TempoDatePicker`、`TempoTimePicker` 均内置窄屏布局与视口边界防溢出。
 - **统一动效体系**：全库统一使用快速响应、平滑落位的减速缓动曲线，提供 `TempoRouteTransition`（`none` / `fade-through` / `shared-axis-x` / `shared-axis-y`）及全局 `TempoMotionSettings.reduced` 减弱动态开关。
-- **跨平台 CJK 字体回退**：内置 `tempo_ui::fonts::configure_cjk_fallbacks()`，为 Slint/fontique 补全简体/繁体中文、日文、韩文的多区域与通用无衬线回退链，解决 Linux / Windows / macOS / Android 上的汉字豆腐块与混排错字问题。
+- **跟随系统字体与 CJK 回退**：支持 Android 和 Linux 桌面选择的系统界面字体，遇到缺字时保留简繁中文、日文和韩文回退。
 
 ### 暗色桌面与移动端布局
 
@@ -66,15 +66,19 @@ fn main() {
 }
 ```
 
-在 `main.rs` 创建窗口前启用 CJK 字体回退（开启 `cjk-font-fallback` feature）：
+开启 `cjk-font-fallback` feature，在 UI 线程初始化 Slint 之前配置字体：
 
 ```rust
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    tempo_ui::fonts::configure_cjk_fallbacks()?;
+    tempo_ui::fonts::configure_system_fonts()?;
     // 创建并运行 Slint 窗口...
     Ok(())
 }
 ```
+
+Android 应在 `android_main` 中、`slint::android::init(app)` 之前调用。手动设置后端时，请在 `slint::platform::set_platform(...)` 之前调用。TempoUI 会使用 Android 10 及以上的系统匹配器，也会识别 ROM 公开的、可读取的自定义字体重定向。读不到设置时会回退到可发现的系统字体。Linux 会读取 KDE 或支持的 GNOME 系桌面配置，读不到时回退到 Fontconfig。
+
+字体在启动时读取。需要手动指定时，可以在启动前将 `TEMPO_UI_FONT_FAMILY` 设为已安装的字体族，或将 `SLINT_DEFAULT_FONT` 设为可读取的字体文件路径。窗口显式设置的 `default-font-family` 或控件的 `font-family` 仍然优先。已有的 `configure_cjk_fallbacks()` 调用也会自动使用这套逻辑。
 
 在 `.slint` 中直接导入组件：
 
@@ -93,6 +97,29 @@ export component App inherits Window {
     }
 }
 ```
+
+### 移动端安全区
+
+用 `TempoWindow` 读取实时系统安全区，并传给最外层布局。
+
+```slint
+import { TempoWindow, TempoSafeArea } from "@tempo-ui";
+
+export component App inherits TempoWindow {
+    TempoSafeArea {
+        insets: root.content-insets;
+        Text { text: "Hello Tempo UI"; }
+    }
+}
+```
+
+独立页面用这一层包装；如果最外层是 `TempoNavigationShell`，直接设置 `insets: root.content-insets;`，不要重复套用。子组件如需显式设置尺寸，请绑定安全区容器的 `content-width` 和 `content-height`。背景仍可铺到边缘，桌面端安全区通常为零。
+
+### 移动端返回与渲染
+
+用 `TempoBackHandler` 包住窗口内容，把窗口焦点转给它，在 `go-back` 中处理路由退栈。到根页时返回 `false`，交给系统默认处理。弹窗保留自己的焦点，可优先关闭。
+
+移动端默认使用 `TempoMotionSettings.lightweight`，底部面板、弹窗、提示条和页面切换仍有短过渡，但不对整窗做透明度动画。Android 字体通过 `TempoTokens.text-scale(1rem)` 跟随系统字号，桌面字号保持不变。
 
 ## 验证与测试
 

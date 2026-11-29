@@ -11,7 +11,7 @@
 - **Restrained Geometry & Soft Layered Surfaces**: Compact `4px / 6px / 8px / 10px` radii and crisp hairline borders. Both light and dark themes avoid harsh pure white (`#FFFFFF`) and pure black (`#000000`), separating canvas, navigation rail, cards, and elevated overlays cleanly.
 - **Unified Desktop & Mobile Adaptation**: `TempoNavigationShell` seamlessly adapts between an expanded desktop sidebar, a compact navigation rail (with bottom-pinned unified `footer-destinations`), and a mobile bottom bar. `TempoToastHost` renders as a top-right notification card on desktop and a compact bottom bar on mobile; pickers and `TempoTransfer` automatically adapt to narrow viewports.
 - **Cohesive Motion System**: Standardized decelerated easing across transitions, drawers, dialogs, dropdowns, and sliding controls, with `TempoRouteTransition` (`none` / `fade-through` / `shared-axis-x` / `shared-axis-y`) and global `TempoMotionSettings.reduced` support.
-- **Cross-Platform CJK Font Fallbacks**: Built-in `tempo_ui::fonts::configure_cjk_fallbacks()` configures locale-aware Simplified/Traditional Chinese, Japanese, and Korean fallback chains plus `GenericFamily::SansSerif` for Slint/fontique across Linux, Windows, macOS, and Android.
+- **System Fonts and CJK Fallbacks**: Follow Android and Linux desktop font preferences, with missing-glyph fallbacks for Simplified and Traditional Chinese, Japanese, and Korean.
 
 ### Dark Theme & Mobile Layouts
 
@@ -66,15 +66,19 @@ fn main() {
 }
 ```
 
-Enable CJK font fallbacks before constructing your Slint window (with the `cjk-font-fallback` feature):
+Enable the `cjk-font-fallback` feature and configure fonts on the UI thread before initializing Slint:
 
 ```rust
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    tempo_ui::fonts::configure_cjk_fallbacks()?;
+    tempo_ui::fonts::configure_system_fonts()?;
     // Create and run your Slint window...
     Ok(())
 }
 ```
+
+On Android, call this inside `android_main` **before** `slint::android::init(app)` (or before `slint::platform::set_platform(...)` when setting up the backend manually). TempoUI uses the Android 10+ system matcher and also follows a readable vendor font redirect when the ROM exposes one. If neither is available, it falls back to discoverable system fonts. On Linux, TempoUI reads the KDE or supported GNOME-family desktop preference when available, and otherwise uses Fontconfig.
+
+The choice is read at startup. To override it, set `TEMPO_UI_FONT_FAMILY` to an installed family or `SLINT_DEFAULT_FONT` to a readable font file before launch. A window's explicit `default-font-family` or a control's `font-family` still takes precedence. Existing calls to `configure_cjk_fallbacks()` get the same behavior.
 
 Import components directly in `.slint`:
 
@@ -93,6 +97,29 @@ export component App inherits Window {
     }
 }
 ```
+
+### Mobile safe area
+
+Use `TempoWindow` to read the live system insets and pass them to the top-level layout.
+
+```slint
+import { TempoWindow, TempoSafeArea } from "@tempo-ui";
+
+export component App inherits TempoWindow {
+    TempoSafeArea {
+        insets: root.content-insets;
+        Text { text: "Hello Tempo UI"; }
+    }
+}
+```
+
+Use either this wrapper for standalone content or `insets: root.content-insets;` on a top-level `TempoNavigationShell`. Do not inset both. For explicitly sized children, use the wrapper’s `content-width` and `content-height`. The window background stays full-bleed and the insets are normally zero on desktop.
+
+### Mobile navigation and rendering
+
+Wrap the window content in `TempoBackHandler`, forward the window’s focus to it, and handle `go-back` with your route stack. Return `false` at the root to allow the platform’s default action. Keep modal focus in the popup so it closes first.
+
+Mobile defaults to `TempoMotionSettings.lightweight`: sheets, dialogs, toasts and route changes retain short transitions without animating full-window opacity. Android typography uses the system font scale via `TempoTokens.text-scale(1rem)`; desktop font sizes are unchanged.
 
 ## Verification
 

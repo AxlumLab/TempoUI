@@ -1,4 +1,4 @@
-import { TempoMotionSettings } from "motion.slint";
+import { TempoMotionSettings, TempoPresence, TempoRouteMotion, TempoRouteTransition } from "motion.slint";
 import { ProgressIndicator, ScrollView } from "std-widgets.slint";
 import { TempoIcons } from "icons.slint";
 import { TempoTheme, TempoTokens } from "theme.slint";
@@ -15,7 +15,7 @@ export component TempoDivider inherits Rectangle {
         Text {
             text: root.label;
             color: TempoTheme.text-tertiary;
-            font-size: TempoTokens.text-xs;
+            font-size: (TempoTokens.text-xs) * TempoTokens.text-scale(1rem);
             font-weight: 600;
         }
         Rectangle { horizontal-stretch: 1; height: TempoTokens.border-width; background: TempoTheme.border; }
@@ -38,14 +38,14 @@ export component TempoCard inherits TempoSurface {
                 if root.title != "" : Text {
                     text: root.title;
                     color: TempoTheme.text-primary;
-                    font-size: TempoTokens.text-md;
+                    font-size: (TempoTokens.text-md) * TempoTokens.text-scale(1rem);
                     font-weight: 700;
                     overflow: elide;
                 }
                 if root.subtitle != "" : Text {
                     text: root.subtitle;
                     color: TempoTheme.text-secondary;
-                    font-size: TempoTokens.text-sm;
+                    font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
                     overflow: elide;
                 }
             }
@@ -102,14 +102,14 @@ export component TempoInfoBar inherits Rectangle {
             if root.title != "" : Text {
                 text: root.title;
                 color: TempoTheme.text-primary;
-                font-size: 13px;
+                font-size: (13px) * TempoTokens.text-scale(1rem);
                 font-weight: 700;
                 wrap: word-wrap;
             }
             if root.message != "" : Text {
                 text: root.message;
                 color: TempoTheme.text-secondary;
-                font-size: TempoTokens.text-sm;
+                font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
                 wrap: word-wrap;
             }
         }
@@ -129,7 +129,7 @@ export component TempoSection inherits VerticalLayout {
     if root.title != "" : Text {
         text: root.title;
         color: TempoTheme.text-secondary;
-        font-size: 13px;
+        font-size: (13px) * TempoTokens.text-scale(1rem);
         font-weight: 700;
     }
     TempoSurface {
@@ -147,7 +147,7 @@ export component TempoTile inherits TempoAction {
     background: !root.enabled ? transparent
         : root.pressed ? TempoTheme.surface-pressed
         : root.hovered ? TempoTheme.surface-alt : transparent;
-    animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+    animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
     HorizontalLayout {
         padding-top: 10px; padding-bottom: 10px;
         padding-left: 14px; padding-right: 14px;
@@ -162,10 +162,10 @@ export component TempoTile inherits TempoAction {
         VerticalLayout {
             horizontal-stretch: 1;
             spacing: 2px;
-            Text { text: root.label; font-size: 14px; font-weight: 600; color: root.enabled ? TempoTheme.text-primary : TempoTheme.text-disabled; overflow: elide; }
+            Text { text: root.label; font-size: (14px) * TempoTokens.text-scale(1rem); font-weight: 600; color: root.enabled ? TempoTheme.text-primary : TempoTheme.text-disabled; overflow: elide; }
             if root.subtitle != "" : Text {
                 text: root.subtitle; color: root.enabled ? TempoTheme.text-tertiary : TempoTheme.text-disabled;
-                font-size: 12px; overflow: elide;
+                font-size: (12px) * TempoTokens.text-scale(1rem); overflow: elide;
             }
         }
         if root.trailing-icon.width > 0 : TempoIcon {
@@ -188,7 +188,7 @@ export component TempoSelectionTile inherits TempoAction {
     background: !root.enabled ? transparent
         : root.pressed ? TempoTheme.surface-pressed
         : root.hovered ? TempoTheme.surface-alt : transparent;
-    animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+    animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
     activated => { root.checked = !root.checked; }
     HorizontalLayout {
         padding-top: 10px; padding-bottom: 10px;
@@ -201,18 +201,25 @@ export component TempoSelectionTile inherits TempoAction {
             border-width: TempoTokens.border-width;
             border-color: root.checked ? TempoTheme.primary : TempoTheme.border-strong;
             background: root.checked ? TempoTheme.primary : TempoTheme.surface;
-            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
-            if root.checked : TempoIcon {
-                source: root.radio-style ? TempoIcons.circle-filled : root.check-icon; tint: TempoTheme.text-inverse;
-                width: root.radio-style ? 8px : 15px; height: self.width;
+            animate background, border-color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
+            TempoIcon {
+                source: root.radio-style ? TempoIcons.circle-filled : root.check-icon;
+                tint: TempoTheme.text-inverse;
+                width: root.checked ? (root.radio-style ? 8px : 15px) : 0px;
+                height: self.width;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                opacity: root.checked ? 1.0 : 0.0;
+                animate width, height { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: cubic-bezier(0.34, 1.4, 0.64, 1.0); }
+                animate opacity { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
             }
         }
         VerticalLayout {
             horizontal-stretch: 1;
             spacing: 2px;
-            Text { text: root.label; font-size: 14px; font-weight: 600; color: root.enabled ? TempoTheme.text-primary : TempoTheme.text-disabled; overflow: elide; }
+            Text { text: root.label; font-size: (14px) * TempoTokens.text-scale(1rem); font-weight: 600; color: root.enabled ? TempoTheme.text-primary : TempoTheme.text-disabled; overflow: elide; }
             if root.subtitle != "" : Text {
-                text: root.subtitle; font-size: 12px; color: TempoTheme.text-secondary; overflow: elide;
+                text: root.subtitle; font-size: (12px) * TempoTokens.text-scale(1rem); color: TempoTheme.text-secondary; overflow: elide;
             }
         }
     }
@@ -235,7 +242,7 @@ export component TempoSwitchTile inherits TempoAction {
     background: !root.enabled ? transparent
         : root.pressed ? TempoTheme.surface-pressed
         : root.hovered ? TempoTheme.surface-alt : transparent;
-    animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+    animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
     activated => {
         root.checked = !root.checked;
         root.toggled(root.checked);
@@ -254,10 +261,10 @@ export component TempoSwitchTile inherits TempoAction {
         VerticalLayout {
             horizontal-stretch: 1;
             spacing: 2px;
-            Text { text: root.label; font-size: TempoTokens.text-md; font-weight: 600; color: root.enabled ? TempoTheme.text-primary : TempoTheme.text-disabled; overflow: elide; }
+            Text { text: root.label; font-size: (TempoTokens.text-md) * TempoTokens.text-scale(1rem); font-weight: 600; color: root.enabled ? TempoTheme.text-primary : TempoTheme.text-disabled; overflow: elide; }
             if root.subtitle != "" : Text {
                 text: root.subtitle; color: root.enabled ? TempoTheme.text-tertiary : TempoTheme.text-disabled;
-                font-size: TempoTokens.text-sm; overflow: elide;
+                font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem); overflow: elide;
             }
         }
         TempoSwitch {
@@ -296,8 +303,8 @@ export component TempoSegmentedControl inherits Rectangle {
         drop-shadow-color: TempoTheme.shadow;
         animate x, width {
             enabled: !TempoMotionSettings.reduced;
-            duration: TempoTokens.motion-short;
-            easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
+            duration: TempoTokens.normal;
+            easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
         }
     }
     HorizontalLayout {
@@ -307,12 +314,14 @@ export component TempoSegmentedControl inherits Rectangle {
             private property <bool> active: index == root.selected;
             private property <color> ink: active ? TempoTheme.text-primary : TempoTheme.text-secondary;
             horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
             label: item.label;
             border-radius: TempoTokens.radius-sm;
             background: active ? transparent
                 : self.pressed ? TempoTheme.surface-pressed
                 : self.hovered ? TempoTheme.surface.with-alpha(0.55) : transparent;
-            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
             activated => { root.selected-index(index); }
             VerticalLayout {
                 padding-top: 7px; padding-bottom: 7px;
@@ -324,9 +333,10 @@ export component TempoSegmentedControl inherits Rectangle {
                 }
                 Text {
                     text: item.label; color: active && item.icon.width > 0 ? TempoTheme.primary : segment.ink;
-                    font-size: item.icon.width > 0 ? TempoTokens.text-xs : 13px;
+                    font-size: (item.icon.width > 0 ? TempoTokens.text-xs : 13px) * TempoTokens.text-scale(1rem);
                     font-weight: segment.active ? 600 : 500;
                     horizontal-alignment: center;
+                    animate color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
                 }
             }
         }
@@ -347,7 +357,7 @@ export component TempoProgressBar inherits Rectangle {
         width: parent.width * clamp(root.value, 0, 1);
         border-radius: TempoTokens.radius-full;
         background: TempoTheme.primary;
-        animate width { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: cubic-bezier(0.05, 0.7, 0.1, 1.0); }
+        animate width { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.normal; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
     }
 }
 
@@ -364,9 +374,9 @@ export component TempoEmptyState inherits VerticalLayout {
         alignment: center;
         TempoIcon { source: root.icon; tint: TempoTheme.text-tertiary; width: 48px; height: 48px; }
     }
-    Text { text: root.title; color: TempoTheme.text-primary; font-size: 16px; font-weight: 600; horizontal-alignment: center; }
+    Text { text: root.title; color: TempoTheme.text-primary; font-size: (16px) * TempoTokens.text-scale(1rem); font-weight: 600; horizontal-alignment: center; }
     if root.message != "" : Text {
-        text: root.message; color: TempoTheme.text-secondary; font-size: 13px; wrap: word-wrap; horizontal-alignment: center;
+        text: root.message; color: TempoTheme.text-secondary; font-size: (13px) * TempoTokens.text-scale(1rem); wrap: word-wrap; horizontal-alignment: center;
     }
     if root.action-label != "" : HorizontalLayout {
         alignment: center;
@@ -388,7 +398,7 @@ export component TempoExpander inherits TempoSurface {
             label: root.title;
             min-height: 46px;
             background: self.pressed ? TempoTheme.surface-pressed : self.hovered ? TempoTheme.surface-alt : transparent;
-            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
             activated => {
                 root.expanded = !root.expanded;
                 root.toggled(root.expanded);
@@ -409,21 +419,27 @@ export component TempoExpander inherits TempoSurface {
                     Text {
                         text: root.title;
                         color: TempoTheme.text-primary;
-                        font-size: TempoTokens.text-md;
+                        font-size: (TempoTokens.text-md) * TempoTokens.text-scale(1rem);
                         font-weight: 600;
                         overflow: elide;
                     }
                     if root.subtitle != "" : Text {
                         text: root.subtitle;
                         color: TempoTheme.text-secondary;
-                        font-size: TempoTokens.text-sm;
+                        font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
                         overflow: elide;
                     }
                 }
                 TempoIcon {
-                    source: root.expanded ? TempoIcons.chevron-up : TempoIcons.chevron-down;
-                    tint: TempoTheme.text-secondary;
+                    source: TempoIcons.chevron-down;
+                    tint: root.expanded ? TempoTheme.primary : TempoTheme.text-secondary;
                     width: 18px; height: 18px;
+                    transform-rotation: root.expanded ? 180deg : 0deg;
+                    animate transform-rotation {
+                        enabled: !TempoMotionSettings.reduced;
+                        duration: TempoTokens.normal;
+                        easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
+                    }
                 }
             }
         }
@@ -434,8 +450,8 @@ export component TempoExpander inherits TempoSurface {
             opacity: root.expanded ? 1.0 : 0.0;
             animate height, opacity {
                 enabled: !TempoMotionSettings.reduced;
-                duration: TempoTokens.motion-short;
-                easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
+                duration: TempoTokens.motion-medium;
+                easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
             }
             body := VerticalLayout {
                 x: 0px; y: 0px; width: parent.width;
@@ -481,15 +497,16 @@ export component TempoPagination inherits HorizontalLayout {
         background: active ? TempoTheme.primary
             : self.pressed ? TempoTheme.surface-pressed
             : self.hovered ? TempoTheme.surface-alt : TempoTheme.surface;
-        animate background, border-color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+        animate background, border-color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
         activated => { root.select(page-num); }
         Text {
             text: page-num;
-            font-size: 13px;
+            font-size: (13px) * TempoTokens.text-scale(1rem);
             font-weight: active ? 700 : 500;
             color: active ? TempoTheme.text-inverse : TempoTheme.text-primary;
             horizontal-alignment: center;
             vertical-alignment: center;
+            animate color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
         }
     }
     TempoIconButton {
@@ -526,6 +543,7 @@ export component TempoStepBar inherits HorizontalLayout {
                     border-color: TempoTheme.border-strong;
                     background: done ? TempoTheme.primary-soft
                         : active ? TempoTheme.primary : TempoTheme.surface;
+                    animate background, border-color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.normal; easing: ease-out; }
                     if done : TempoIcon {
                         source: TempoIcons.checkmark-small;
                         tint: TempoTheme.primary;
@@ -533,7 +551,7 @@ export component TempoStepBar inherits HorizontalLayout {
                     }
                     if !done : Text {
                         text: idx + 1;
-                        font-size: TempoTokens.text-sm;
+                        font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
                         font-weight: 700;
                         color: active ? TempoTheme.text-inverse : TempoTheme.text-secondary;
                         horizontal-alignment: center;
@@ -543,7 +561,7 @@ export component TempoStepBar inherits HorizontalLayout {
             }
             Text {
                 text: step;
-                font-size: TempoTokens.text-xs;
+                font-size: (TempoTokens.text-xs) * TempoTokens.text-scale(1rem);
                 font-weight: idx == root.current ? 700 : 500;
                 color: idx <= root.current ? TempoTheme.text-primary : TempoTheme.text-tertiary;
                 horizontal-alignment: center;
@@ -554,6 +572,7 @@ export component TempoStepBar inherits HorizontalLayout {
             height: 2px;
             border-radius: 1px;
             background: idx < root.current ? TempoTheme.primary : TempoTheme.border;
+            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.normal; easing: ease-out; }
         }
     }
 }
@@ -580,17 +599,18 @@ export component TempoBreadcrumb inherits HorizontalLayout {
             border-radius: TempoTokens.radius-xs;
             background: !is-last && self.pressed ? TempoTheme.surface-pressed
                 : !is-last && self.hovered ? TempoTheme.surface-alt : transparent;
-            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
             activated => { root.activated(idx); }
             HorizontalLayout {
                 padding-left: 6px; padding-right: 6px;
                 cross-axis-alignment: center;
                 Text {
                     text: item;
-                    font-size: 13px;
+                    font-size: (13px) * TempoTokens.text-scale(1rem);
                     font-weight: is-last ? 700 : 500;
                     color: is-last ? TempoTheme.text-primary
                         : crumb.hovered ? TempoTheme.primary : TempoTheme.text-secondary;
+                    animate color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
                 }
             }
         }
@@ -622,7 +642,7 @@ export component TempoAvatar inherits Rectangle {
         if root.source.width == 0 && root.initials != "" : Text {
             text: root.initials;
             color: TempoTheme.primary;
-            font-size: root.size * 0.38;
+            font-size: (root.size * 0.38) * TempoTokens.text-scale(1rem);
             font-weight: 700;
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -665,7 +685,7 @@ export component TempoStatCard inherits TempoSurface {
                 horizontal-stretch: 1;
                 text: root.label;
                 color: TempoTheme.text-secondary;
-                font-size: TempoTokens.text-sm;
+                font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
                 font-weight: 600;
                 overflow: elide;
             }
@@ -679,14 +699,14 @@ export component TempoStatCard inherits TempoSurface {
         Text {
             text: root.value;
             color: TempoTheme.text-primary;
-            font-size: 22px;
+            font-size: (22px) * TempoTokens.text-scale(1rem);
             font-weight: 800;
             overflow: elide;
         }
         if root.hint != "" : Text {
             text: root.hint;
             color: root.hint-color;
-            font-size: TempoTokens.text-xs;
+            font-size: (TempoTokens.text-xs) * TempoTokens.text-scale(1rem);
             font-weight: 600;
             overflow: elide;
         }
@@ -705,7 +725,7 @@ export component TempoProgressRing inherits Rectangle {
     animate shown {
         enabled: !TempoMotionSettings.reduced;
         duration: TempoTokens.motion-medium;
-        easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
+        easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
     }
     private property <color> ring-color: root.variant == success ? TempoTheme.success
         : root.variant == warning ? TempoTheme.warning
@@ -747,7 +767,7 @@ export component TempoProgressRing inherits Rectangle {
     if root.show-label : Text {
         text: round(clamp(root.value, 0.0, 1.0) * 100) + "%";
         color: TempoTheme.text-primary;
-        font-size: root.size * 0.22;
+        font-size: (root.size * 0.22) * TempoTokens.text-scale(1rem);
         font-weight: 700;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -804,20 +824,20 @@ export component TempoTimeline inherits VerticalLayout {
                     horizontal-stretch: 1;
                     text: item.title;
                     color: TempoTheme.text-primary;
-                    font-size: 13px;
+                    font-size: (13px) * TempoTokens.text-scale(1rem);
                     font-weight: 600;
                     overflow: elide;
                 }
                 if item.time != "" : Text {
                     text: item.time;
                     color: TempoTheme.text-tertiary;
-                    font-size: TempoTokens.text-xs;
+                    font-size: (TempoTokens.text-xs) * TempoTokens.text-scale(1rem);
                 }
             }
             if item.subtitle != "" : Text {
                 text: item.subtitle;
                 color: TempoTheme.text-secondary;
-                font-size: TempoTokens.text-sm;
+                font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
                 wrap: word-wrap;
             }
         }
@@ -828,14 +848,15 @@ export component TempoKeyValue inherits HorizontalLayout {
     in property <string> label;
     in property <string> value;
     in property <bool> copyable: false;
+    in property <bool> wrap: false;
     callback copied(string);
     spacing: TempoTokens.gap12;
-    cross-axis-alignment: center;
+    cross-axis-alignment: root.wrap ? start : center;
     min-height: 30px;
     Text {
         text: root.label;
         color: TempoTheme.text-secondary;
-        font-size: TempoTokens.text-sm;
+        font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
         font-weight: 600;
         min-width: 90px;
     }
@@ -843,9 +864,10 @@ export component TempoKeyValue inherits HorizontalLayout {
         horizontal-stretch: 1;
         text: root.value;
         color: TempoTheme.text-primary;
-        font-size: 13px;
+        font-size: (13px) * TempoTokens.text-scale(1rem);
         font-weight: 500;
         horizontal-alignment: right;
+        wrap: root.wrap ? word-wrap : no-wrap;
         overflow: elide;
     }
     if root.copyable : TempoIconButton {
@@ -890,7 +912,7 @@ export component TempoBanner inherits Rectangle {
             horizontal-stretch: 1;
             text: root.message;
             color: TempoTheme.text-primary;
-            font-size: TempoTokens.text-sm;
+            font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
             font-weight: 500;
             wrap: word-wrap;
         }
@@ -904,10 +926,44 @@ export component TempoBanner inherits Rectangle {
 }
 
 
+component TempoTabBarItem inherits TempoAction {
+    in property <string> title;
+    in property <bool> active;
+    out property <length> marker-x: root.x;
+    out property <length> marker-width: root.width;
+    callback marker(length, length);
+    label: root.title;
+    height: 38px;
+    preferred-width: inner.preferred-width;
+    border-radius: TempoTokens.radius-xs;
+    background: self.pressed ? TempoTheme.surface-pressed
+        : self.hovered && !root.active ? TempoTheme.surface-alt : transparent;
+    animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
+    init => { if root.active { root.marker(root.x, root.width); } }
+    changed active => { if root.active { root.marker(root.x, root.width); } }
+    changed marker-x => { if root.active { root.marker(root.x, root.width); } }
+    changed marker-width => { if root.active { root.marker(root.x, root.width); } }
+    inner := HorizontalLayout {
+        padding-left: 14px; padding-right: 14px;
+        cross-axis-alignment: center;
+        Text {
+            text: root.title;
+            font-size: (13px) * TempoTokens.text-scale(1rem);
+            font-weight: root.active ? 700 : 500;
+            color: root.active ? TempoTheme.primary
+                : root.hovered ? TempoTheme.text-primary : TempoTheme.text-secondary;
+            animate color { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
+        }
+    }
+}
+
 export component TempoTabBar inherits Rectangle {
     in property <[string]> tabs;
     in-out property <int> selected: 0;
     callback selected-index(int);
+    private property <length> target-x: 0px;
+    private property <length> target-width: 0px;
+    private property <bool> measured: false;
     height: 38px;
     Rectangle {
         y: parent.height - 1px;
@@ -917,44 +973,33 @@ export component TempoTabBar inherits Rectangle {
     HorizontalLayout {
         spacing: TempoTokens.gap4;
         alignment: start;
-        for title[idx] in root.tabs : tab-item := TempoAction {
-            private property <bool> active: idx == root.selected;
-            label: title;
-            height: 38px;
-            preferred-width: inner.preferred-width;
-            border-radius: TempoTokens.radius-xs;
-            background: self.pressed ? TempoTheme.surface-pressed
-                : self.hovered && !active ? TempoTheme.surface-alt : transparent;
-            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+        for title[idx] in root.tabs : TempoTabBarItem {
+            title: title;
+            active: idx == root.selected;
+            marker(x, w) => {
+                root.target-x = x;
+                root.target-width = w;
+                root.measured = true;
+            }
             activated => {
                 root.selected = idx;
                 root.selected-index(idx);
             }
-            inner := HorizontalLayout {
-                padding-left: 14px; padding-right: 14px;
-                cross-axis-alignment: center;
-                Text {
-                    text: title;
-                    font-size: 13px;
-                    font-weight: active ? 700 : 500;
-                    color: active ? TempoTheme.primary
-                        : tab-item.hovered ? TempoTheme.text-primary : TempoTheme.text-secondary;
-                }
-            }
-            // Bottom active indicator
-            Rectangle {
-                x: (parent.width - self.width) / 2;
-                y: parent.height - 2px;
-                width: active ? max(0px, parent.width - 16px) : 0px;
-                height: 2px;
-                border-radius: 1px;
-                background: TempoTheme.primary;
-                animate width {
-                    enabled: !TempoMotionSettings.reduced;
-                    duration: TempoTokens.motion-short;
-                    easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
-                }
-            }
+        }
+    }
+    // Continuous sliding bottom indicator
+    Rectangle {
+        x: root.target-x + 8px;
+        y: parent.height - 2px;
+        width: root.selected >= 0 && root.selected < root.tabs.length ? max(0px, root.target-width - 16px) : 0px;
+        height: 2px;
+        border-radius: 1px;
+        background: TempoTheme.primary;
+        opacity: root.measured && root.selected >= 0 && root.selected < root.tabs.length ? 1.0 : 0.0;
+        animate x, width {
+            enabled: root.measured && !TempoMotionSettings.reduced;
+            duration: TempoTokens.normal;
+            easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
         }
     }
 }
@@ -962,10 +1007,16 @@ export component TempoTabBar inherits Rectangle {
 export component TempoLoadingOverlay inherits Rectangle {
     in property <bool> loading: false;
     in property <string> message: "Loading…";
-    visible: root.loading;
+    presence := TempoPresence {
+        active: root.loading;
+        enter-time: TempoTokens.normal;
+        exit-time: TempoTokens.fast;
+    }
+    visible: presence.present;
+    opacity: presence.progress;
     background: TempoTheme.surface.with-alpha(TempoTheme.dark ? 0.78 : 0.82);
-    if root.loading : TouchArea {}
-    if root.loading : VerticalLayout {
+    if presence.present : TouchArea {}
+    if presence.present : VerticalLayout {
         alignment: center;
         cross-axis-alignment: center;
         spacing: TempoTokens.gap10;
@@ -979,7 +1030,7 @@ export component TempoLoadingOverlay inherits Rectangle {
         if root.message != "" : Text {
             text: root.message;
             color: TempoTheme.text-secondary;
-            font-size: TempoTokens.text-sm;
+            font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
             font-weight: 600;
             horizontal-alignment: center;
         }
@@ -1007,7 +1058,7 @@ export component TempoTable inherits TempoSurface {
                     horizontal-stretch: 1;
                     text: col;
                     color: TempoTheme.text-secondary;
-                    font-size: TempoTokens.text-sm;
+                    font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
                     font-weight: 700;
                     overflow: elide;
                 }
@@ -1024,7 +1075,7 @@ export component TempoTable inherits TempoSurface {
                     : self.pressed ? TempoTheme.surface-pressed
                     : self.hovered ? TempoTheme.surface-alt
                     : (root.zebra && mod(r, 2) == 1) ? TempoTheme.surface-alt.with-alpha(0.45) : transparent;
-                animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+                animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
                 activated => {
                     root.selected-row = r;
                     root.row-activated(r);
@@ -1043,7 +1094,7 @@ export component TempoTable inherits TempoSurface {
                         horizontal-stretch: 1;
                         text: cell;
                         color: active ? TempoTheme.primary : c == 0 ? TempoTheme.text-primary : TempoTheme.text-secondary;
-                        font-size: 13px;
+                        font-size: (13px) * TempoTokens.text-scale(1rem);
                         font-weight: active || c == 0 ? 600 : 400;
                         overflow: elide;
                     }
@@ -1080,7 +1131,7 @@ export component TempoTreeView inherits TempoSurface {
                 background: active ? TempoTheme.primary-soft
                     : self.pressed ? TempoTheme.surface-pressed
                     : self.hovered ? TempoTheme.surface-alt : transparent;
-                animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+                animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
                 activated => {
                     root.selected = idx;
                     root.selected-index(idx);
@@ -1100,9 +1151,15 @@ export component TempoTreeView inherits TempoSurface {
                     Rectangle {
                         width: 16px; height: 16px;
                         if node.has-children : TempoIcon {
-                            source: node.expanded ? TempoIcons.chevron-down : TempoIcons.chevron-right;
+                            source: TempoIcons.chevron-right;
                             tint: TempoTheme.text-tertiary;
                             width: 14px; height: 14px;
+                            transform-rotation: node.expanded ? 90deg : 0deg;
+                            animate transform-rotation {
+                                enabled: !TempoMotionSettings.reduced;
+                                duration: TempoTokens.fast;
+                                easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
+                            }
                         }
                     }
                     if node.icon.width > 0 : TempoIcon {
@@ -1114,7 +1171,7 @@ export component TempoTreeView inherits TempoSurface {
                         horizontal-stretch: 1;
                         text: node.label;
                         color: active ? TempoTheme.primary : TempoTheme.text-primary;
-                        font-size: 13px;
+                        font-size: (13px) * TempoTokens.text-scale(1rem);
                         font-weight: active ? 600 : 400;
                         overflow: elide;
                     }
@@ -1137,7 +1194,7 @@ export component TempoColorPicker inherits VerticalLayout {
     if root.label != "" : Text {
         text: root.label;
         color: TempoTheme.text-secondary;
-        font-size: TempoTokens.text-sm;
+        font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
         font-weight: 600;
     }
     FlexboxLayout {
@@ -1152,14 +1209,21 @@ export component TempoColorPicker inherits VerticalLayout {
             border-width: active ? 2px : 1px;
             border-color: active ? TempoTheme.text-primary : swatch.darker(0.15);
             background: swatch;
+            animate border-color, border-width { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
             activated => {
                 root.value = swatch;
                 root.color-changed(swatch);
             }
-            if active : TempoIcon {
+            TempoIcon {
                 source: TempoIcons.checkmark-small;
                 tint: #F8FAFC;
-                width: 14px; height: 14px;
+                width: active ? 14px : 0px;
+                height: self.width;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                opacity: active ? 1.0 : 0.0;
+                animate width, height { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: cubic-bezier(0.34, 1.4, 0.64, 1.0); }
+                animate opacity { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
             }
         }
     }
@@ -1195,7 +1259,7 @@ export component TempoCalendar inherits TempoSurface {
                 horizontal-stretch: 1;
                 text: root.month-label;
                 color: TempoTheme.text-primary;
-                font-size: 13px;
+                font-size: (13px) * TempoTokens.text-scale(1rem);
                 font-weight: 700;
                 horizontal-alignment: center;
             }
@@ -1214,7 +1278,7 @@ export component TempoCalendar inherits TempoSurface {
                 horizontal-stretch: 1;
                 text: wd;
                 color: TempoTheme.text-tertiary;
-                font-size: TempoTokens.text-xs;
+                font-size: (TempoTokens.text-xs) * TempoTokens.text-scale(1rem);
                 font-weight: 600;
                 horizontal-alignment: center;
             }
@@ -1238,14 +1302,14 @@ export component TempoCalendar inherits TempoSurface {
                     background: is-selected ? TempoTheme.primary
                         : self.pressed ? TempoTheme.surface-pressed
                         : self.hovered ? TempoTheme.surface-alt : transparent;
-                    animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; }
+                    animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
                     activated => {
                         root.selected-day = day-num;
                         root.day-selected(day-num);
                     }
                     Text {
                         text: day-num;
-                        font-size: TempoTokens.text-sm;
+                        font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem);
                         font-weight: is-selected || is-today ? 700 : 500;
                         color: is-selected ? TempoTheme.text-inverse
                             : is-today ? TempoTheme.primary : TempoTheme.text-primary;
@@ -1263,11 +1327,13 @@ export component TempoCarousel inherits TempoSurface {
     in-out property <int> current: 0;
     in property <length> viewport-height: 140px;
     callback changed-index(int);
+    private property <int> slide-direction: 1;
     min-width: 200px;
     function go(idx: int) {
         if root.count > 0 {
             let next = mod(idx + root.count, root.count);
             if next != root.current {
+                root.slide-direction = idx < root.current ? -1 : 1;
                 root.current = next;
                 root.changed-index(next);
             }
@@ -1278,7 +1344,16 @@ export component TempoCarousel inherits TempoSurface {
         Rectangle {
             height: root.viewport-height;
             clip: true;
-            @children
+            TempoRouteMotion {
+                width: parent.width;
+                height: parent.height;
+                route-key: root.current;
+                transition: TempoRouteTransition.shared-axis-x;
+                direction: root.slide-direction;
+                travel: 28px;
+                enter-time: TempoTokens.motion-medium;
+                @children
+            }
             if root.count > 1 : TempoIconButton {
                 x: 8px;
                 y: (parent.height - self.height) / 2;
@@ -1315,8 +1390,8 @@ export component TempoCarousel inherits TempoSurface {
                     : self.hovered ? TempoTheme.text-tertiary : TempoTheme.border-strong;
                 animate width, background {
                     enabled: !TempoMotionSettings.reduced;
-                    duration: TempoTokens.motion-short;
-                    easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
+                    duration: TempoTokens.normal;
+                    easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
                 }
                 activated => { root.go(idx); }
             }
@@ -1350,8 +1425,8 @@ export component TempoTransfer inherits Rectangle {
                     HorizontalLayout {
                         padding-left: 12px; padding-right: 12px;
                         cross-axis-alignment: center;
-                        Text { horizontal-stretch: 1; text: root.source-title; color: TempoTheme.text-primary; font-size: TempoTokens.text-sm; font-weight: 700; }
-                        Text { text: root.source-items.length; color: TempoTheme.text-tertiary; font-size: TempoTokens.text-xs; font-weight: 600; }
+                        Text { horizontal-stretch: 1; text: root.source-title; color: TempoTheme.text-primary; font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem); font-weight: 700; }
+                        Text { text: root.source-items.length; color: TempoTheme.text-tertiary; font-size: (TempoTokens.text-xs) * TempoTokens.text-scale(1rem); font-weight: 600; }
                     }
                 }
                 TempoDivider {}
@@ -1365,10 +1440,11 @@ export component TempoTransfer inherits Rectangle {
                             private property <bool> active: i == root.source-selected;
                             label: item; height: 34px; border-radius: TempoTokens.radius-xs;
                             background: active ? TempoTheme.primary-soft : self.pressed ? TempoTheme.surface-pressed : self.hovered ? TempoTheme.surface-alt : transparent;
+                            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
                             activated => { root.source-selected = i; }
                             Text {
                                 x: 10px; width: parent.width - 20px; height: parent.height;
-                                vertical-alignment: center; overflow: elide; text: item; font-size: 13px;
+                                vertical-alignment: center; overflow: elide; text: item; font-size: (13px) * TempoTokens.text-scale(1rem);
                                 font-weight: active ? 600 : 400;
                                 color: active ? TempoTheme.primary : TempoTheme.text-primary;
                             }
@@ -1401,8 +1477,8 @@ export component TempoTransfer inherits Rectangle {
                     HorizontalLayout {
                         padding-left: 12px; padding-right: 12px;
                         cross-axis-alignment: center;
-                        Text { horizontal-stretch: 1; text: root.target-title; color: TempoTheme.text-primary; font-size: TempoTokens.text-sm; font-weight: 700; }
-                        Text { text: root.target-items.length; color: TempoTheme.text-tertiary; font-size: TempoTokens.text-xs; font-weight: 600; }
+                        Text { horizontal-stretch: 1; text: root.target-title; color: TempoTheme.text-primary; font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem); font-weight: 700; }
+                        Text { text: root.target-items.length; color: TempoTheme.text-tertiary; font-size: (TempoTokens.text-xs) * TempoTokens.text-scale(1rem); font-weight: 600; }
                     }
                 }
                 TempoDivider {}
@@ -1416,10 +1492,11 @@ export component TempoTransfer inherits Rectangle {
                             private property <bool> active: i == root.target-selected;
                             label: item; height: 34px; border-radius: TempoTokens.radius-xs;
                             background: active ? TempoTheme.primary-soft : self.pressed ? TempoTheme.surface-pressed : self.hovered ? TempoTheme.surface-alt : transparent;
+                            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
                             activated => { root.target-selected = i; }
                             Text {
                                 x: 10px; width: parent.width - 20px; height: parent.height;
-                                vertical-alignment: center; overflow: elide; text: item; font-size: 13px;
+                                vertical-alignment: center; overflow: elide; text: item; font-size: (13px) * TempoTokens.text-scale(1rem);
                                 font-weight: active ? 600 : 400;
                                 color: active ? TempoTheme.primary : TempoTheme.text-primary;
                             }
@@ -1438,8 +1515,8 @@ export component TempoTransfer inherits Rectangle {
                     height: 34px; background: TempoTheme.surface-alt;
                     HorizontalLayout {
                         padding-left: 12px; padding-right: 12px; cross-axis-alignment: center;
-                        Text { horizontal-stretch: 1; text: root.source-title; color: TempoTheme.text-primary; font-size: TempoTokens.text-sm; font-weight: 700; }
-                        Text { text: root.source-items.length; color: TempoTheme.text-tertiary; font-size: TempoTokens.text-xs; font-weight: 600; }
+                        Text { horizontal-stretch: 1; text: root.source-title; color: TempoTheme.text-primary; font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem); font-weight: 700; }
+                        Text { text: root.source-items.length; color: TempoTheme.text-tertiary; font-size: (TempoTokens.text-xs) * TempoTokens.text-scale(1rem); font-weight: 600; }
                     }
                 }
                 TempoDivider {}
@@ -1453,10 +1530,11 @@ export component TempoTransfer inherits Rectangle {
                             private property <bool> active: i == root.source-selected;
                             label: item; height: 38px; border-radius: TempoTokens.radius-xs;
                             background: active ? TempoTheme.primary-soft : self.pressed ? TempoTheme.surface-pressed : self.hovered ? TempoTheme.surface-alt : transparent;
+                            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
                             activated => { root.source-selected = i; }
                             Text {
                                 x: 10px; width: parent.width - 20px; height: parent.height;
-                                vertical-alignment: center; overflow: elide; text: item; font-size: 13px;
+                                vertical-alignment: center; overflow: elide; text: item; font-size: (13px) * TempoTokens.text-scale(1rem);
                                 font-weight: active ? 600 : 400;
                                 color: active ? TempoTheme.primary : TempoTheme.text-primary;
                             }
@@ -1486,8 +1564,8 @@ export component TempoTransfer inherits Rectangle {
                     height: 34px; background: TempoTheme.surface-alt;
                     HorizontalLayout {
                         padding-left: 12px; padding-right: 12px; cross-axis-alignment: center;
-                        Text { horizontal-stretch: 1; text: root.target-title; color: TempoTheme.text-primary; font-size: TempoTokens.text-sm; font-weight: 700; }
-                        Text { text: root.target-items.length; color: TempoTheme.text-tertiary; font-size: TempoTokens.text-xs; font-weight: 600; }
+                        Text { horizontal-stretch: 1; text: root.target-title; color: TempoTheme.text-primary; font-size: (TempoTokens.text-sm) * TempoTokens.text-scale(1rem); font-weight: 700; }
+                        Text { text: root.target-items.length; color: TempoTheme.text-tertiary; font-size: (TempoTokens.text-xs) * TempoTokens.text-scale(1rem); font-weight: 600; }
                     }
                 }
                 TempoDivider {}
@@ -1501,10 +1579,11 @@ export component TempoTransfer inherits Rectangle {
                             private property <bool> active: i == root.target-selected;
                             label: item; height: 38px; border-radius: TempoTokens.radius-xs;
                             background: active ? TempoTheme.primary-soft : self.pressed ? TempoTheme.surface-pressed : self.hovered ? TempoTheme.surface-alt : transparent;
+                            animate background { enabled: !TempoMotionSettings.reduced; duration: TempoTokens.fast; easing: ease-out; }
                             activated => { root.target-selected = i; }
                             Text {
                                 x: 10px; width: parent.width - 20px; height: parent.height;
-                                vertical-alignment: center; overflow: elide; text: item; font-size: 13px;
+                                vertical-alignment: center; overflow: elide; text: item; font-size: (13px) * TempoTokens.text-scale(1rem);
                                 font-weight: active ? 600 : 400;
                                 color: active ? TempoTheme.primary : TempoTheme.text-primary;
                             }
